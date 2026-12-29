@@ -63,7 +63,7 @@ class ClerkAuth:
         if response.status_code != 200:
             if response.status_code in (401, 404, 422):
                 raise AuthenticationError(
-                    "The Base sign-in has ended. Run ./scripts/login.sh again."
+                    "The Base sign-in has ended. Run the login script again."
                 )
             response.raise_for_status()
 

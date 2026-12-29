@@ -11,7 +11,7 @@ docker logs --tail 50 base-power-dashboard
 
 | You see | It means |
 |---|---|
-| The Base sign-in has ended | Run `./scripts/login.sh`, then `./scripts/start.sh` |
+| The Base sign-in has ended | Sign in again, then restart the dashboard |
 | Could not reach Base over the internet | Your internet or Base is down. It keeps trying |
 | Base answered with HTTP 4xx or 5xx | A fault at Base, or they changed the service |
 | Lost contact with the dashboard server | The browser cannot reach the container |
@@ -25,11 +25,14 @@ tar czf ../base-power-backup.tgz config data
 ./scripts/start.sh
 ```
 
+On other systems, stop the container, copy the `config` and `data` folders, and start it.
+
 The archive contains your login. Keep it private.
 
 ## Update
 
-Update the code, then run `./scripts/start.sh`, or `./scripts/deploy.sh USER@HOST` if
+With the ready-made image, pull it again and recreate the container. Otherwise
+update the code, then run the start script, or `./scripts/deploy.sh USER@HOST` if
 the dashboard runs on another machine. History and settings are not touched.
 
 ## Storage

@@ -9,11 +9,12 @@ from .auth import (
     list_locations,
     start_email_sign_in,
 )
-from .config import Config
+from .config import Config, ensure_config
 from .config_writer import write_values
 
 
 async def login(config_path: str) -> None:
+    ensure_config(config_path)
     config = Config.load(config_path)
     email = input("Base account email: ").strip()
     if not email:
@@ -58,8 +59,7 @@ async def login(config_path: str) -> None:
         },
     )
     print(f"\nConfigured {selected['label']} for live Base polling.")
-    print("Restart the dashboard:")
-    print("  ./scripts/start.sh")
+    print("Now restart the dashboard: run the start script again, or restart the container.")
 
 
 def main() -> None:
@@ -69,7 +69,7 @@ def main() -> None:
     try:
         asyncio.run(login(args.config))
     except KeyboardInterrupt:
-        print("\nCancelled.")
+        parser.exit(1, "\nCancelled.\n")
     except Exception as exc:
         parser.exit(1, f"Login failed: {exc}\n")
 

@@ -1,4 +1,4 @@
-# Copy this file to config/config.toml, or run ./scripts/setup.sh.
+# The template for config/config.toml, which is created from it on the first start.
 # config.toml is the only per-install file. It holds your login: never share it.
 # Restart the dashboard after changing anything here.
 
@@ -12,7 +12,7 @@ idle_return_seconds = 180
 timezone = ""
 
 [collector]
-# "mock" shows made-up data and needs no account. ./scripts/login.sh sets "base".
+# "mock" shows made-up data and needs no account. Signing in sets "base".
 provider = "mock"
 # Base itself refreshes about once a minute, so faster gains nothing. Minimum 30.
 poll_interval_seconds = 60
@@ -55,7 +55,7 @@ port = 8080
 database_path = "data/base-power.db"
 
 [base]
-# Filled in by ./scripts/login.sh.
+# Filled in by signing in.
 api_url = "https://dashboard.baseapis.net"
 email = ""
 address_id = ""

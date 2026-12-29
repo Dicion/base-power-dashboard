@@ -50,7 +50,7 @@ class BasePowerProvider:
         on_client_token: Callable[[str], None] | None = None,
     ):
         if not (client_token and session_id):
-            raise ValueError("Not signed in to Base. Run ./scripts/login.sh first.")
+            raise ValueError("Not signed in to Base. Run the login script first.")
         self.api_url = api_url.rstrip("/")
         self.address_id = address_id
         self.auth = ClerkAuth(client_token, session_id, on_client_token)

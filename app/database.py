@@ -46,9 +46,13 @@ class Database:
         self._lock = threading.RLock()
         self._db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=NORMAL")
+        # Not WAL: it needs shared memory, which folders shared from Windows, a Mac
+        # or a network drive may not support. FULL, because power cuts happen here.
+        self._db.execute("PRAGMA journal_mode=DELETE")
+        self._db.execute("PRAGMA synchronous=FULL")
         self._db.executescript(SCHEMA)
+        # A read-only file opens without complaint. Find out now, not by losing history.
+        self.put("opened", None)
 
     def close(self) -> None:
         self._db.close()

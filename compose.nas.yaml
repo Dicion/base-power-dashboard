@@ -1,0 +1,17 @@
+# For a NAS, Portainer, or any Docker without the source code. Nothing is built:
+# paste this into your Docker app, or save it as compose.yaml and run
+#   docker compose up -d
+# See docs/INSTALL.md for the steps, including how to sign in.
+services:
+  dashboard:
+    image: ghcr.io/dicion/base-power-dashboard:latest
+    container_name: base-power-dashboard
+    restart: unless-stopped
+    ports:
+      # If 8080 is taken, change the first number only.
+      - "8080:8080"
+    volumes:
+      # Settings and history. Change the part before each colon if your Docker app
+      # wants full paths, for example /volume1/docker/base-power/config
+      - ./config:/app/config
+      - ./data:/app/data

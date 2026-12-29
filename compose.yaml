@@ -1,6 +1,9 @@
+# Builds and runs the dashboard from this folder:  docker compose up -d --build
+# To run it without this folder, on a NAS for example, use compose.nas.yaml.
 services:
   dashboard:
     build: .
+    image: base-power-dashboard
     container_name: base-power-dashboard
     restart: unless-stopped
     init: true

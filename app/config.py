@@ -1,9 +1,38 @@
 from __future__ import annotations
 
+import os
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+
+TEMPLATE = Path(__file__).resolve().parent.parent / "config" / "config.example.toml"
+# In the image, because the config folder there is covered by the user's own.
+IMAGE_TEMPLATE = TEMPLATE.parent.parent / "config.example.toml"
+
+
+class ConfigError(Exception):
+    """Something the user can fix. The message says how."""
+
+
+def ensure_config(path: str | Path) -> None:
+    """Start from the template when there is no config yet, so no script is needed."""
+    config_path = Path(path)
+    if config_path.is_file():
+        return
+    template = IMAGE_TEMPLATE if IMAGE_TEMPLATE.is_file() else TEMPLATE
+    try:
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        # It will hold a login, so only the owner may read it.
+        with open(os.open(config_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as stream:
+            stream.write(template.read_bytes())
+    except OSError as exc:
+        raise ConfigError(
+            f"Cannot create {config_path}: {exc.strerror}. "
+            "Let the container write to the config and data folders."
+        ) from exc
+    print(f"Created {config_path} with demo data on. Sign in with: python -m app.login", flush=True)
 
 
 @dataclass(frozen=True)
@@ -43,8 +72,13 @@ class Config:
                 f"Missing {config_path}. Copy config/config.example.toml to config/config.toml."
             )
 
-        with config_path.open("rb") as stream:
-            values: dict[str, Any] = tomllib.load(stream)
+        try:
+            # Windows editors may add an invisible mark at the start of the file.
+            values: dict[str, Any] = tomllib.loads(config_path.read_text(encoding="utf-8-sig"))
+        except OSError as exc:
+            raise ConfigError(f"Cannot read {config_path}: {exc.strerror}") from exc
+        except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+            raise ConfigError(f"There is a mistake in {config_path}: {exc}") from exc
 
         server = values.get("server", {})
         collector = values.get("collector", {})

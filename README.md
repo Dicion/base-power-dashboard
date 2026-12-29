@@ -8,19 +8,57 @@ wall tablet, a phone or a desktop. Home Assistant is not needed. If you have an
 Unofficial, and not affiliated with Base Power. It reads the same cloud service
 the Base phone app uses, which is undocumented and could change.
 
+![The overview page](images/01-overview.png)
+
+| | |
+|---|---|
+| ![Power over 24 hours](images/02-power.png) | ![Car charging](images/06-ev.png) |
+| ![Monthly report](images/08-reports-month.png) | ![Dark mode](images/11-overview-dark.png) |
+
+<sub>Demo data. More in [images](images).</sub>
+
 ## Start
 
-You need Docker and nothing else.
+You need [Docker](https://docs.docker.com/get-started/get-docker/) and nothing else, on
+Windows, Linux, a Mac, a Raspberry Pi or a NAS. It starts with demo data, so you can look
+around before signing in.
+
+**New to this? [Installing](docs/INSTALL.md) goes through every step for your system**,
+from installing Docker to opening it on your phone.
+
+### With the code
+
+Clone it, or use the green Code button and Download ZIP:
 
 ```bash
-./scripts/setup.sh    # creates config/config.toml
-./scripts/login.sh    # emails you a code, then saves your login
-./scripts/start.sh    # builds and runs it, prints the address
+git clone https://github.com/Dicion/base-power-dashboard.git
+cd base-power-dashboard
 ```
 
-Skip `login.sh` to look around with demo data first. Stop with
-`./scripts/stop.sh`. Run `./scripts/start.sh` again after changing the config or
-updating the code.
+| On | To see the demo | To sign in |
+|---|---|---|
+| Windows | Double-click `scripts\start.cmd` | Double-click `scripts\login.cmd` |
+| Linux, Mac | `./scripts/start.sh` | `./scripts/login.sh`, then `./scripts/start.sh` |
+
+### With the ready-made image
+
+For a NAS, Portainer, or anywhere you would rather not download the code. Paste
+[compose.nas.yaml](compose.nas.yaml) into your Docker app, or in an empty folder:
+
+```bash
+docker pull ghcr.io/dicion/base-power-dashboard:latest
+docker run -d --name base-power-dashboard --restart unless-stopped -p 8080:8080 -v "${PWD}/config:/app/config" -v "${PWD}/data:/app/data" ghcr.io/dicion/base-power-dashboard:latest
+```
+
+To sign in, then restart it:
+
+```bash
+docker exec -it base-power-dashboard python -m app.login
+docker restart base-power-dashboard
+```
+
+Then open <http://localhost:8080>. Signing in emails you a code. Settings are in
+`config/config.toml`; restart after changing them.
 
 ## Pages
 
@@ -42,14 +80,15 @@ tablets scroll normally.
 
 ## Moving or sharing it
 
-Everything lives in this folder. To move it, stop it, copy the folder, and run
-`./scripts/start.sh` in the new place.
+Everything lives in this folder. To move it, stop it, copy the folder, and start it in
+the new place. It does not matter if that runs a different system.
 
 To give it to someone, share the git repository, or copy the folder **without
 `config/` and `data/`**. Those two hold your login and your history.
 
 ## More
 
+- [Installing](docs/INSTALL.md): Windows, Linux, Mac, NAS
 - [Configuration](docs/CONFIGURATION.md): settings, login, logo
 - [Proxmox](docs/PROXMOX.md): running it full time in a VM
 - [Wall tablet](docs/TABLET.md): kiosk setup, Samsung settings, mounting

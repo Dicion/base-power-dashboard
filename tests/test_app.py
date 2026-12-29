@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import sqlite3
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from app.battery import capacity_kwh, estimate_soc
-from app.config import Config
+from app.config import Config, ConfigError, ensure_config
 from app.config_writer import write_values
 from app.database import Database, IncidentTracker
 from app.models import Reading, Usage
@@ -185,6 +186,32 @@ def test_report_periods(period, day, first, last):
     start, end, before, after = _span(period, day)
     assert (start, end) == (first, last)
     assert _span(period, before)[1] == before and _span(period, after)[0] == after
+
+
+def test_first_start_makes_a_private_config_and_never_replaces_one(tmp_path):
+    path = tmp_path / "config" / "config.toml"
+    ensure_config(path)
+    assert Config.load(path).provider == "mock" and path.stat().st_mode & 0o077 == 0
+    path.write_text("[display]\nsite_name = 'Mine'\n")
+    ensure_config(path)
+    assert Config.load(path).site_name == "Mine"
+
+
+def test_history_that_cannot_be_written_stops_the_start(tmp_path):
+    Database(tmp_path / "x.db").close()
+    (tmp_path / "x.db").chmod(0o444)
+    with pytest.raises(sqlite3.OperationalError):
+        Database(tmp_path / "x.db")
+
+
+def test_config_saved_by_a_windows_editor(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_bytes(b"\xef\xbb\xbf[collector]\r\nprovider = \"mock\"\r\n")
+    write_values(path, {("collector", "provider"): "base"})
+    assert Config.load(path).provider == "base"
+    path.write_text("provider = oops")
+    with pytest.raises(ConfigError, match="mistake"):
+        Config.load(path)
 
 
 def test_saving_the_login_keeps_the_rest_of_the_file(tmp_path):

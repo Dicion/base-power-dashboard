@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import os
 import re
+from contextlib import suppress
 from pathlib import Path
 
 
 def write_values(path: str | Path, updates: dict[tuple[str, str], str | bool]) -> None:
     config_path = Path(path)
-    lines = config_path.read_text(encoding="utf-8").splitlines()
+    lines = config_path.read_text(encoding="utf-8-sig").splitlines()
     pending = dict(updates)
     current_section = ""
     output: list[str] = []
@@ -42,8 +43,10 @@ def write_values(path: str | Path, updates: dict[tuple[str, str], str | bool]) -
     temporary = config_path.with_suffix(".tmp")
     temporary.touch(mode=0o600)
     temporary.write_text("\n".join(output) + "\n", encoding="utf-8")
-    if os.geteuid() == 0:
-        os.chown(temporary, owner.st_uid, owner.st_gid)
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        # Network shares and Windows folders have no owners to keep.
+        with suppress(OSError):
+            os.chown(temporary, owner.st_uid, owner.st_gid)
     os.replace(temporary, config_path)
 
 

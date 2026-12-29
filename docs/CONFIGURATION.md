@@ -1,15 +1,15 @@
 # Configuration
 
 All settings are in `config/config.toml`. The template,
-`config/config.example.toml`, explains each one. Run `./scripts/start.sh` after
-a change.
+`config/config.example.toml`, explains each one. Start the dashboard again after a
+change: `scripts/start.sh`, `scripts\start.cmd` on Windows, or restart the container.
 
 The only setting outside that file is the port, because Docker needs it before
 the program starts: copy `.env.example` to `.env` and change `PORT`.
 
 ## Login
 
-`./scripts/login.sh` asks for your account email, Base emails a code, and you
+The login script, or `python -m app.login` inside the container, asks for your account email, Base emails a code, and you
 type it in. With more than one home on the account, it asks which. It saves:
 
 | Key | What it is |
@@ -18,7 +18,7 @@ type it in. With more than one home on the account, it asks which. It saves:
 | `session_id` | Which session to renew |
 | `address_id` | Which home to show |
 
-If the dashboard says the sign-in has ended, run `login.sh` and `start.sh` again.
+If the dashboard says the sign-in has ended, sign in and start it again.
 Accounts that only use Google or Apple sign-in may not be offered a code.
 
 ## Logo

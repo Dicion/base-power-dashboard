@@ -50,6 +50,10 @@ charge estimate is never stored, so correcting the battery size corrects history
 
 ## Rules worth keeping
 
+- The container must work with nothing but two empty folders. It makes its own config,
+  and stops with a plain message if it cannot write. Scripts are only a convenience.
+- The database does not use WAL mode. That needs shared memory, which folders shared
+  from Windows, a Mac or a network drive may not support.
 - Missing is not zero, except inside `powerFlow`, where Base leaves out zeros.
 - An unknown state never opens or closes an outage. Only a definite one does.
 - Nothing is assumed about a gap between readings longer than 11 minutes.

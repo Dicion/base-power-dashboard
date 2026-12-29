@@ -1,0 +1,6 @@
+# Shell scripts must keep Unix line endings when checked out on Windows, and
+# Windows scripts need Windows ones everywhere.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.woff2 binary
+*.png binary

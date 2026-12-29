@@ -14,6 +14,7 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
 
 ## What the owner asked for
 
+- Runs on any Docker, anywhere, not just Linux with shell scripts.
 - Self-contained in one folder, easy to move and to give away. Every per-install
   setting and the login live in `config/config.toml`. No Home Assistant.
 - Local network only. The pages load nothing from the internet.
@@ -36,6 +37,8 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
   unknown.
 - Only one copy may run with real data. Two would both renew the same login and
   both control the charger. Use `provider = "mock"` for development.
+- Every platform keeps working: when a script or `compose.yaml` changes, change the
+  others to match (`.sh`, `.cmd`, `compose.nas.yaml`, `docs/INSTALL.md`).
 - Any new setting needs a default, so an older `config.toml` keeps working, plus an
   explanation in `config/config.example.toml` and `docs/CONFIGURATION.md`.
 
@@ -58,7 +61,16 @@ After a layout change, look at every page (`#overview`, `#power`, `#battery`,
 scroll, so whatever does not fit is **silently cut off**. Compare `scrollHeight`
 with `clientHeight` on the panels; a glance at the screen is not enough.
 
+The pictures in `images/` are of the demo, taken with headless Chrome at 1920x1080 and
+double resolution. Only ever use demo data for them.
+
 The version is in `pyproject.toml` and `app/`; search for the old number.
+
+Every push to `main` on GitHub runs the tests, then publishes the image for Intel/AMD,
+ARM64 and ARMv7 to `ghcr.io/dicion/base-power-dashboard`, which NAS users pull. So a
+push is a release. See `.github/workflows/image.yml`.
+
+The `.cmd` files were tested in Wine with a stand-in for Docker, not on real Windows.
 
 Before a commit, check that no token, email, street address or private IP is staged.
 
