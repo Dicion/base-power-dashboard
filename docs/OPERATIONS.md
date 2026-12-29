@@ -27,7 +27,24 @@ tar czf ../base-power-backup.tgz config data
 
 On other systems, stop the container, copy the `config` and `data` folders, and start it.
 
-The archive contains your login. Keep it private.
+If Docker keeps the files and there are no folders to copy, this puts a copy in the folder
+you are in:
+
+```bash
+docker stop base-power-dashboard
+docker cp base-power-dashboard:/app/config ./backup-config
+docker cp base-power-dashboard:/app/data ./backup-data
+docker start base-power-dashboard
+```
+
+To put it back, stop the container, run these, and start it:
+
+```bash
+docker cp ./backup-config/. base-power-dashboard:/app/config
+docker cp ./backup-data/. base-power-dashboard:/app/data
+```
+
+A backup contains your login. Keep it private.
 
 ## Update
 

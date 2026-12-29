@@ -339,6 +339,10 @@ project, fill in the lines under `environment`, and update or redeploy it. For a
       OPENEVSE_ALLOW_CONTROL: "true"
 ```
 
+`OPENEVSE_ALLOW_CONTROL` adds buttons to pause the car and change its current. Leave it
+blank to only watch. With it on, the System page also has a switch that pauses the car
+during an outage.
+
 With plain Docker, add them to the `docker run` line, such as `-e OPENEVSE_ENABLED=true`.
 All the names are in [CONFIGURATION.md](CONFIGURATION.md#settings-without-the-file). A
 restart is not enough here: the container has to be recreated, which redeploying does.
@@ -358,7 +362,11 @@ Your settings and history are kept.
 ### Remove it
 
 Run the stop script, or delete the project in your NAS app. Then delete the folder. That
-deletes your history too, so copy `data` somewhere first if you may want it.
+deletes your history too, so copy `data` somewhere first if you may want it. If Docker
+keeps the files, delete the two volumes named `base-power-config` and `base-power-data`
+instead. Your app may put the project's name in front of those.
+
+To keep a copy of everything, see [Backup](OPERATIONS.md#backup).
 
 ## If something goes wrong
 
@@ -374,6 +382,7 @@ docker logs --tail 50 base-power-dashboard
 | `Cannot create` or `the data folder cannot be used` | The container may not write to your folders. Allow it to in the folder's permissions. On a NAS you can also add `user: "1000:1000"` under `restart:`, with the user and group ID of someone who may |
 | The same, and `data` is on another machine | Move `data` to a disk in the machine itself. Network shares often break databases |
 | `is set to something it cannot be` | Fix that line under `environment`. `true` and `false` need quotes there |
+| `OpenEVSE is turned on but has no address` | Fill in `OPENEVSE_ADDRESS`, or `address` under `[openevse]` in the file |
 | `There is a mistake in config.toml` | Fix the line it names. Text needs quotes, `true` and `false` do not |
 | `port is already allocated` | Something else uses 8080. On a NAS change the first number in `"8080:8080"`. With the scripts, copy `.env.example` to `.env` and change the number in it |
 | `permission denied` with `docker.sock`, on Linux | Log out and back in after step 1, or restart |

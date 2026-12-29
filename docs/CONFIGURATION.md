@@ -13,6 +13,8 @@ On a NAS, or anywhere the file is hard to reach, set these in the compose file u
 `environment`, or with `-e` in `docker run`. One that is set wins over `config.toml`. One
 that is blank or missing is ignored. The container's log lists the ones in use.
 
+`scripts/start.sh` does not read these. If you use the scripts, change `config.toml`.
+
 | Name | In `config.toml` | Example |
 |---|---|---|
 | `SITE_NAME` | `site_name` | `My house` |
