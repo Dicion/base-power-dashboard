@@ -4,8 +4,9 @@ import json
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 from .models import OUTAGE_STATES, Reading, Usage
 
@@ -66,12 +67,22 @@ class Database:
         return rows[0] if rows else {}
 
     def _write(self, sql: str, rows: Iterable[tuple]) -> None:
+        with self.together():
+            self._db.executemany(sql, rows)
+
+    @contextmanager
+    def together(self) -> Iterator[None]:
+        """Save everything written inside at once. Each save waits for the disk, so
+        thousands of separate ones can take a minute on a NAS."""
         with self._lock:
+            if self._db.in_transaction:
+                yield
+                return
             self._db.execute("BEGIN")
             try:
-                self._db.executemany(sql, rows)
+                yield
                 self._db.execute("COMMIT")
-            except Exception:
+            except BaseException:
                 self._db.execute("ROLLBACK")
                 raise
 

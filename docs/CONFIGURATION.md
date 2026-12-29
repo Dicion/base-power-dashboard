@@ -7,6 +7,32 @@ change: `scripts/start.sh`, `scripts\start.cmd` on Windows, or restart the conta
 The only setting outside that file is the port, because Docker needs it before
 the program starts: copy `.env.example` to `.env` and change `PORT`.
 
+## Settings without the file
+
+On a NAS, or anywhere the file is hard to reach, set these in the compose file under
+`environment`, or with `-e` in `docker run`. One that is set wins over `config.toml`. One
+that is blank or missing is ignored. The container's log lists the ones in use.
+
+| Name | In `config.toml` | Example |
+|---|---|---|
+| `SITE_NAME` | `site_name` | `My house` |
+| `THEME` | `theme` | `dark` |
+| `TIMEZONE` | `timezone` | `America/Chicago` |
+| `IDLE_RETURN_SECONDS` | `idle_return_seconds` | `180` |
+| `POLL_INTERVAL_SECONDS` | `poll_interval_seconds` | `60` |
+| `HISTORY_RETENTION_DAYS` | `history_retention_days` | `365` |
+| `VOLTAGE_LOW`, `VOLTAGE_HIGH` | `voltage_low`, `voltage_high` | `228` |
+| `BATTERY_CAPACITY_KWH` | `capacity_kwh` | `39.2` |
+| `OPENEVSE_ENABLED` | `enabled` under `[openevse]` | `true` |
+| `OPENEVSE_ADDRESS` | `address` | `192.168.1.50` |
+| `OPENEVSE_USERNAME`, `OPENEVSE_PASSWORD` | `username`, `password` | |
+| `OPENEVSE_ALLOW_CONTROL` | `allow_control` | `true` |
+| `OPENEVSE_MILES_PER_KWH` | `miles_per_kwh` | `2.5, 3.5` |
+
+Two things are set elsewhere. Sign in with `python -m app.login` in the container's
+terminal, because Base replaces the login from time to time and the dashboard has to save
+the new one. Pausing the car during an outage is the switch on the System page.
+
 ## Login
 
 The login script, or `python -m app.login` inside the container, asks for your account email, Base emails a code, and you

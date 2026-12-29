@@ -70,7 +70,7 @@ def make_app(config: Config) -> FastAPI:
     db = Database(db_path)
     if config.ev_enabled and charger is None:
         if not config.ev_address:
-            raise ValueError("[openevse] is enabled but has no address")
+            raise ValueError("OpenEVSE is turned on but has no address. Set address under [openevse], or OPENEVSE_ADDRESS.")
         charger = OpenEVSE(config.ev_address, config.ev_username, config.ev_password)
     ev = EVLog(db) if charger else None
     reports = Reports(db, config, ev)

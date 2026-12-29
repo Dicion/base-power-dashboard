@@ -204,6 +204,11 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080"
+    environment:
+      SITE_NAME: ""
+      OPENEVSE_ENABLED: ""
+      OPENEVSE_ADDRESS: ""
+      OPENEVSE_ALLOW_CONTROL: ""
     volumes:
       - ./config:/app/config
       - ./data:/app/data
@@ -219,6 +224,25 @@ where they work as they are. Change only the part before the colon:
 
 If something else uses port 8080, as QNAP's own page often does, change the **first**
 number only, such as `"8090:8080"`.
+
+The lines under `environment` are settings. Leave them blank for now; see
+[Change a setting](#change-a-setting).
+
+**No way to see or make folders on your device?** Let Docker keep the files itself. Skip
+step 1, and use this for the `volumes` part. Keep the spaces as shown; the second
+`volumes:` starts at the far left:
+
+```yaml
+    volumes:
+      - base-power-config:/app/config
+      - base-power-data:/app/data
+
+volumes:
+  base-power-config:
+  base-power-data:
+```
+
+Deleting those volumes deletes your login and history, so leave them alone when you update.
 
 ### 3. Start it
 
@@ -303,7 +327,21 @@ want, save, and start the dashboard again (or restart the container). Each setti
 explained in the file, and in [CONFIGURATION.md](CONFIGURATION.md).
 
 For an **OpenEVSE car charger**, find `[openevse]`, set `enabled = true` and put in the
-charger's address.
+charger's address. It is off until you do.
+
+**On a NAS you can do it in the Docker app instead**, without touching any file. Edit the
+project, fill in the lines under `environment`, and update or redeploy it. For a charger:
+
+```yaml
+    environment:
+      OPENEVSE_ENABLED: "true"
+      OPENEVSE_ADDRESS: "192.168.1.50"
+      OPENEVSE_ALLOW_CONTROL: "true"
+```
+
+With plain Docker, add them to the `docker run` line, such as `-e OPENEVSE_ENABLED=true`.
+All the names are in [CONFIGURATION.md](CONFIGURATION.md#settings-without-the-file). A
+restart is not enough here: the container has to be recreated, which redeploying does.
 
 ### Update to a new version
 
@@ -335,6 +373,7 @@ docker logs --tail 50 base-power-dashboard
 |---|---|
 | `Cannot create` or `the data folder cannot be used` | The container may not write to your folders. Allow it to in the folder's permissions. On a NAS you can also add `user: "1000:1000"` under `restart:`, with the user and group ID of someone who may |
 | The same, and `data` is on another machine | Move `data` to a disk in the machine itself. Network shares often break databases |
+| `is set to something it cannot be` | Fix that line under `environment`. `true` and `false` need quotes there |
 | `There is a mistake in config.toml` | Fix the line it names. Text needs quotes, `true` and `false` do not |
 | `port is already allocated` | Something else uses 8080. On a NAS change the first number in `"8080:8080"`. With the scripts, copy `.env.example` to `.env` and change the number in it |
 | `permission denied` with `docker.sock`, on Linux | Log out and back in after step 1, or restart |

@@ -47,14 +47,16 @@ class Collector:
     def start(self) -> None:
         self.tracker.resume(int(time.time()))
         if hasattr(self.provider, "backlog") and not self.db.latest():
-            for reading in (backlog := self.provider.backlog()):
-                self.tracker.observe(reading)
-            self.db.save_readings(backlog)
+            with self.db.together():
+                for reading in (backlog := self.provider.backlog()):
+                    self.tracker.observe(reading)
+                self.db.save_readings(backlog)
         if self.ev and hasattr(self.charger, "backlog") and not self.ev.latest():
-            for began, ended, kwh in self.charger.past():
-                self.ev.add_past(began, ended, kwh, estimated=False)
-            for reading in self.charger.backlog():
-                self.ev.observe(reading)
+            with self.db.together():
+                for began, ended, kwh in self.charger.past():
+                    self.ev.add_past(began, ended, kwh, estimated=False)
+                for reading in self.charger.backlog():
+                    self.ev.observe(reading)
         self._tasks = [asyncio.create_task(self._run(name), name=name) for name in self.sources]
         if self.guard:
             self._tasks.append(asyncio.create_task(self._watch(), name="guard"))

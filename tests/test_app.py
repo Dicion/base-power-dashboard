@@ -197,6 +197,34 @@ def test_first_start_makes_a_private_config_and_never_replaces_one(tmp_path):
     assert Config.load(path).site_name == "Mine"
 
 
+def test_saving_together_is_all_or_nothing(db):
+    with pytest.raises(RuntimeError), db.together():
+        db.put("a", 1)
+        raise RuntimeError
+    assert db.get("a") is None
+    with db.together():
+        db.put("a", 1)
+        db.put("b", 2)
+    assert (db.get("a"), db.get("b")) == (1, 2)
+
+
+def test_settings_from_the_environment(tmp_path, monkeypatch):
+    path = tmp_path / "config.toml"
+    ensure_config(path)
+    assert not Config.load(path).ev_enabled and not Config.load(path).ev_control
+    write_values(path, {("display", "site_name"): "From the file"})
+    monkeypatch.setenv("OPENEVSE_ENABLED", "True")
+    monkeypatch.setenv("OPENEVSE_ADDRESS", " 192.0.2.7 ")
+    monkeypatch.setenv("OPENEVSE_MILES_PER_KWH", "3.5, 2.5")
+    monkeypatch.setenv("SITE_NAME", "")
+    config = Config.load(path)
+    assert config.ev_enabled and config.ev_address == "192.0.2.7"
+    assert config.ev_miles_per_kwh == (2.5, 3.5) and config.site_name == "From the file"
+    monkeypatch.setenv("OPENEVSE_ENABLED", "maybe")
+    with pytest.raises(ConfigError, match="OPENEVSE_ENABLED.*true or false"):
+        Config.load(path)
+
+
 def test_history_that_cannot_be_written_stops_the_start(tmp_path):
     Database(tmp_path / "x.db").close()
     (tmp_path / "x.db").chmod(0o444)

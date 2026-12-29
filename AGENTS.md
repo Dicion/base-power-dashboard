@@ -39,7 +39,8 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
   both control the charger. Use `provider = "mock"` for development.
 - Every platform keeps working: when a script or `compose.yaml` changes, change the
   others to match (`.sh`, `.cmd`, `compose.nas.yaml`, `docs/INSTALL.md`).
-- Any new setting needs a default, so an older `config.toml` keeps working, plus an
+- Any new setting needs a default, so an older `config.toml` keeps working, a name in
+  `ENVIRONMENT` in `app/config.py` so a NAS can set it without the file, plus an
   explanation in `config/config.example.toml` and `docs/CONFIGURATION.md`.
 
 ## Working on it

@@ -58,7 +58,8 @@ docker restart base-power-dashboard
 ```
 
 Then open <http://localhost:8080>. Signing in emails you a code. Settings are in
-`config/config.toml`; restart after changing them.
+`config/config.toml`; restart after changing them. On a NAS you can put them in the
+compose file instead: see [Configuration](docs/CONFIGURATION.md#settings-without-the-file).
 
 ## Pages
 

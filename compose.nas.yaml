@@ -10,8 +10,24 @@ services:
     ports:
       # If 8080 is taken, change the first number only.
       - "8080:8080"
+    environment:
+      # Settings, for when config.toml is hard to reach. All optional. A blank one uses
+      # config.toml, and one filled in here wins over it. More are in docs/CONFIGURATION.md
+      SITE_NAME: ""
+      # An OpenEVSE car charger. Off unless this is "true" and it has an address.
+      OPENEVSE_ENABLED: ""
+      OPENEVSE_ADDRESS: ""
+      # "true" adds buttons to pause the car and change its current.
+      OPENEVSE_ALLOW_CONTROL: ""
     volumes:
       # Settings and history. Change the part before each colon if your Docker app
       # wants full paths, for example /volume1/docker/base-power/config
       - ./config:/app/config
       - ./data:/app/data
+      # No folders you can reach? Use these two lines instead, and the two at the bottom.
+      # - base-power-config:/app/config
+      # - base-power-data:/app/data
+
+# volumes:
+#   base-power-config:
+#   base-power-data:

@@ -32,8 +32,8 @@ capacity_kwh = 0
 # An OpenEVSE car charger on your network. With enabled = false nothing about a
 # car appears anywhere.
 enabled = false
-# Its IP address. Reserve it in your router so it does not change.
-address = "192.168.1.50"
+# Its IP address, such as "192.168.1.50". Reserve it in your router so it does not change.
+address = ""
 # Only if you set a password on the charger's own page.
 username = ""
 password = ""

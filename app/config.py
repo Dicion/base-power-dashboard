@@ -4,12 +4,64 @@ import os
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Mapping
 
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "config" / "config.example.toml"
 # In the image, because the config folder there is covered by the user's own.
 IMAGE_TEMPLATE = TEMPLATE.parent.parent / "config.example.toml"
+
+
+def _yes_or_no(text: str) -> bool:
+    answer = {"true": True, "yes": True, "on": True, "1": True,
+              "false": False, "no": False, "off": False, "0": False}.get(text.lower())
+    if answer is None:
+        raise ValueError(text)
+    return answer
+
+
+def _numbers(text: str) -> list[float]:
+    return [float(part) for part in text.strip("[]").split(",") if part.strip()]
+
+
+_EXPECTED = {_yes_or_no: "Use true or false.", int: "Use a whole number.", float: "Use a number.",
+             _numbers: "Use one number, or two with a comma between."}
+
+# Settings that can also come from the environment, for a NAS whose files are hard to
+# reach. The login is not here because Base replaces it, and pause_on_battery is not
+# because the switch on the System page has to be able to change it.
+ENVIRONMENT: dict[str, tuple[str, str, Callable[[str], Any]]] = {
+    "SITE_NAME": ("display", "site_name", str),
+    "THEME": ("display", "theme", str),
+    "TIMEZONE": ("display", "timezone", str),
+    "IDLE_RETURN_SECONDS": ("display", "idle_return_seconds", int),
+    "POLL_INTERVAL_SECONDS": ("collector", "poll_interval_seconds", int),
+    "HISTORY_RETENTION_DAYS": ("collector", "history_retention_days", int),
+    "VOLTAGE_LOW": ("incidents", "voltage_low", float),
+    "VOLTAGE_HIGH": ("incidents", "voltage_high", float),
+    "BATTERY_CAPACITY_KWH": ("battery", "capacity_kwh", float),
+    "OPENEVSE_ENABLED": ("openevse", "enabled", _yes_or_no),
+    "OPENEVSE_ADDRESS": ("openevse", "address", str),
+    "OPENEVSE_USERNAME": ("openevse", "username", str),
+    "OPENEVSE_PASSWORD": ("openevse", "password", str),
+    "OPENEVSE_ALLOW_CONTROL": ("openevse", "allow_control", _yes_or_no),
+    "OPENEVSE_MILES_PER_KWH": ("openevse", "miles_per_kwh", _numbers),
+}
+
+
+def apply_environment(values: dict[str, Any], environment: Mapping[str, str]) -> list[str]:
+    """Put settings from the environment over those from the file. Blank ones do not count."""
+    used = []
+    for name, (section, key, convert) in ENVIRONMENT.items():
+        text = environment.get(name, "").strip()
+        if not text:
+            continue
+        try:
+            values.setdefault(section, {})[key] = convert(text)
+        except ValueError as exc:
+            raise ConfigError(f"{name} is set to something it cannot be. {_EXPECTED[convert]}") from exc
+        used.append(name)
+    return used
 
 
 class ConfigError(Exception):
@@ -79,6 +131,10 @@ class Config:
             raise ConfigError(f"Cannot read {config_path}: {exc.strerror}") from exc
         except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
             raise ConfigError(f"There is a mistake in {config_path}: {exc}") from exc
+
+        used = apply_environment(values, os.environ)
+        if used:
+            print("Settings from the environment: " + ", ".join(used), flush=True)
 
         server = values.get("server", {})
         collector = values.get("collector", {})
