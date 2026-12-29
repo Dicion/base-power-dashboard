@@ -1,0 +1,270 @@
+from __future__ import annotations
+
+import csv
+import io
+import time
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any, AsyncIterator, Literal
+
+import httpx
+from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from . import __version__
+from .collector import Collector, describe
+from .config import Config
+from .config_writer import write_values
+from .database import Database
+from .ev import EVLog
+from .ev_guard import Guard
+from .openevse import ControlError, MockCharger, OpenEVSE
+from .providers import BasePowerProvider, MockProvider
+from .reports import FIELDS, RANGES, Reports
+
+ROOT = Path(__file__).resolve().parent.parent
+STATIC = Path(__file__).resolve().parent / "static"
+
+EXPORTS = {
+    "daily": ("day", "total_kwh", "solar_kwh", "export_kwh", "total_cost", "ev_kwh", "ev_cost"),
+    "hourly": ("time", "total_kwh", "solar_kwh", "export_kwh", "total_cost", "ev_kwh", "ev_cost"),
+    "ev": ("plugged_in", "unplugged", "kwh", "cost", "charging_minutes", "peak_kw", "source"),
+    "readings": ("time", "state", "home_kw", "grid_kw", "battery_kw", "solar_kw", "voltage_v",
+                 "v_min", "v_max", "soc", "backup_h", "essential_h"),
+    "switches": ("time", "switched_to", "minutes_on_battery", "battery_kwh_used", "charge_percent"),
+    "incidents": ("type", "started", "ended", "minutes", "worst_value"),
+}
+
+
+class Order(BaseModel):
+    action: Literal["pause", "resume", "current", "limit", "clear_limit"]
+    value: float | None = None
+
+
+class Switch(BaseModel):
+    on: bool
+
+
+def make_app(config: Config) -> FastAPI:
+    charger: Any = None
+    db_path = ROOT / config.database_path
+    if config.provider == "mock":
+        # Demo data never shares a file with real history.
+        db_path = db_path.with_name("demo.db")
+        charger = MockCharger() if config.ev_enabled else None
+        provider: Any = MockProvider(charger)
+    elif config.provider == "base":
+        provider = BasePowerProvider(
+            config.base_api_url,
+            config.base_address_id,
+            config.base_client_token,
+            config.base_session_id,
+            lambda token: write_values(config.path, {("base", "client_token"): token}),
+        )
+    else:
+        raise ValueError(f"Unknown collector provider: {config.provider}")
+
+    db = Database(db_path)
+    if config.ev_enabled and charger is None:
+        if not config.ev_address:
+            raise ValueError("[openevse] is enabled but has no address")
+        charger = OpenEVSE(config.ev_address, config.ev_username, config.ev_password)
+    ev = EVLog(db) if charger else None
+    reports = Reports(db, config, ev)
+    guard = Guard(db, ev, charger, config.ev_pause_on_battery) if ev and config.ev_control else None
+    collector = Collector(provider, db, config, charger, ev, guard)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        collector.start()
+        try:
+            yield
+        finally:
+            await collector.stop()
+            await provider.close()
+            if charger:
+                await charger.close()
+            db.close()
+
+    app = FastAPI(title="Base Power dashboard", version=__version__, docs_url=None,
+                  redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+    def health_info() -> dict[str, Any]:
+        live = collector.sources["live"]
+        return {
+            "ok": live["error"] is None and live["ok_at"] is not None,
+            "provider": config.provider,
+            "version": __version__,
+            "sources": {
+                name: {"ok_at": s["ok_at"], "error": s["error"], "every": s["every"]}
+                for name, s in collector.sources.items()
+            },
+        }
+
+    @app.middleware("http")
+    async def always_revalidate(request, call_next):
+        # Otherwise a wall tablet can keep running last month's page.
+        response = await call_next(request)
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
+    @app.get("/api/health")
+    def health() -> dict[str, Any]:
+        return health_info()
+
+    @app.get("/api/summary")
+    def summary() -> dict[str, Any]:
+        data = reports.summary(health_info())
+        if data["ev"]:
+            data["ev"]["pause_on_battery"] = bool(guard and guard.enabled)
+            data["ev"]["paused_for_battery"] = bool(guard and guard.held and data["ev"]["paused"])
+        return data
+
+    @app.get("/api/series/{name}")
+    def series(name: str) -> dict[str, Any]:
+        if name not in RANGES:
+            raise HTTPException(404, "Unknown range")
+        return reports.series(name)
+
+    @app.get("/api/battery")
+    def battery() -> dict[str, Any]:
+        return {"days": reports.battery_days()}
+
+    @app.get("/api/energy")
+    def energy() -> dict[str, Any]:
+        return reports.energy()
+
+    @app.get("/api/ev")
+    def ev_page() -> dict[str, Any]:
+        _need_ev()
+        return reports.ev_page()
+
+    @app.get("/api/ev/series")
+    def ev_series(start: int, end: int) -> dict[str, Any]:
+        _need_ev()
+        if not 0 < end - start <= 400 * 86400:
+            raise HTTPException(400, "Bad time range")
+        return reports.ev_series(start, end)
+
+    @app.post("/api/ev/control")
+    async def ev_control(order: Order, x_dashboard: str | None = Header(None)) -> dict[str, Any]:
+        _may_control(x_dashboard)
+        try:
+            await charger.control(order.action, order.value)
+        except ControlError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except httpx.HTTPError as exc:
+            raise HTTPException(502, describe(exc, "The charger")) from exc
+        guard.person_chose(order.action)
+        ev.event(int(time.time()), f"control_{order.action}", None if order.value is None else f"{order.value:g}")
+        await collector.poll("charger")
+        return {"ev": reports.ev_now(int(time.time()))}
+
+    @app.post("/api/ev/pause-on-battery")
+    async def pause_on_battery(switch: Switch, x_dashboard: str | None = Header(None)) -> dict[str, Any]:
+        _may_control(x_dashboard)
+        try:
+            write_values(config.path, {("openevse", "pause_on_battery"): switch.on})
+        except OSError as exc:
+            raise HTTPException(500, "Could not save this to the config file") from exc
+        guard.enabled = switch.on
+        guard.wake.set()
+        return {"on": guard.enabled}
+
+    def _may_control(x_dashboard: str | None) -> None:
+        _need_ev()
+        if not config.ev_control:
+            raise HTTPException(403, "Charger control is turned off in the config")
+        # Browsers will not let another website send this header, so a page someone
+        # on this network happens to visit cannot work the charger.
+        if x_dashboard != "1":
+            raise HTTPException(403, "Not from the dashboard")
+
+    def _need_ev() -> None:
+        if ev is None:
+            raise HTTPException(404, "No charger is set up")
+
+    @app.get("/api/incidents")
+    def incidents() -> dict[str, Any]:
+        return {
+            "incidents": reports.incidents()[:2000],
+            "switches": reports.switches()[:2000],
+            "ev": ev.events(limit=1000) if ev else [],
+        }
+
+    @app.get("/api/system")
+    def system() -> dict[str, Any]:
+        return reports.system()
+
+    @app.get("/api/report/{period}")
+    def report(
+        period: Literal["day", "week", "month", "year"], date: date | None = None
+    ) -> dict[str, Any]:
+        return reports.report(period, date or reports.today())
+
+    @app.get("/api/export/{kind}.csv")
+    def export(kind: Literal["daily", "hourly", "readings", "incidents", "switches", "ev"],
+               first: date, last: date) -> Response:
+        if last < first or (last - first).days > 3700:
+            raise HTTPException(400, "Bad date range")
+        rows = _export_rows(kind, first, last)
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(EXPORTS[kind])
+        writer.writerows(rows)
+        name = f"base-power-{kind}-{first}-to-{last}.csv"
+        return Response(out.getvalue(), media_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    def _export_rows(kind: str, first: date, last: date) -> list[list[Any]]:
+        start, end = reports.midnight(first), reports.midnight(last + timedelta(days=1))
+
+        def local(ts: int | None) -> str:
+            return datetime.fromtimestamp(ts, reports.tz).isoformat() if ts else ""
+
+        if kind == "daily":
+            days = reports.daily(first, last)
+            return [[d, *(days[d][f] for f in FIELDS)] for d in sorted(days)]
+        if kind == "hourly":
+            return [[local(r["ts"]), *(r[f] for f in FIELDS)]
+                    for r in reports.hourly(start, end)]
+        if kind == "ev":
+            _need_ev()
+            return [
+                [local(s["started_at"]), local(s["ended_at"]), round(s["kwh"], 2),
+                 None if s["cost"] is None else round(s["cost"], 2), round(s["seconds"] / 60),
+                 s["peak_kw"], s["source"]]
+                for s in reversed(reports._with_cost(ev.sessions(start, end)))
+            ]
+        if kind == "switches":
+            return [
+                [local(s["ts"]), s["to"], round(s["seconds"] / 60, 1) if "seconds" in s else "",
+                 s.get("used_kwh", ""), "" if s["soc"] is None else s["soc"]]
+                for s in reversed(reports.switches(start, end))
+            ]
+        if kind == "incidents":
+            return [
+                [i["type"], local(i["started_at"]), local(i["ended_at"]),
+                 round((i["ended_at"] - i["started_at"]) / 60, 1) if i["ended_at"] else "", i["extreme"]]
+                for i in reversed(db.incidents(start, end))
+            ]
+        rows = db.query("SELECT * FROM readings WHERE ts >= ? AND ts < ? ORDER BY ts", (start, end))
+        return [[local(r["ts"]), *list(r.values())[1:]] for r in rows]
+
+    @app.get("/brand/logo.svg")
+    def logo() -> Response:
+        path = config.path.parent / "logo.svg"
+        if not path.is_file():
+            raise HTTPException(404, "No logo installed")
+        return FileResponse(path, media_type="image/svg+xml")
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    @app.get("/")
+    def index() -> FileResponse:
+        return FileResponse(STATIC / "index.html")
+
+    return app

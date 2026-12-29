@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#1e4d2b">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Base Power</title>
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+    <link rel="manifest" href="/static/app.webmanifest">
+    <link rel="preload" href="/static/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <nav class="rail" id="rail" aria-label="Sections"></nav>
+    <header class="top">
+      <h1 id="title">Base Power</h1>
+      <div class="controls" id="controls"></div>
+      <div class="clock">
+        <strong id="clock"></strong>
+        <span id="fresh" role="status"></span>
+      </div>
+    </header>
+    <main id="view"></main>
+    <script type="module" src="/static/js/app.js"></script>
+  </body>
+</html>

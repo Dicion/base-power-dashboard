@@ -1,0 +1,69 @@
+# Architecture
+
+One Python process: a collector that polls Base, a SQLite file, and a web server
+for the JSON and the pages. The pages are plain JavaScript with no build step
+and load nothing from the internet.
+
+```text
+Base cloud -> providers/base.py -> collector.py -> database.py -> reports.py -> main.py -> browser
+```
+
+| File | Job |
+|---|---|
+| `providers/base.py` | The only code that knows Base's formats. Has an allowlist of read-only calls |
+| `providers/mock.py` | Demo data, stored separately in `data/demo.db` |
+| `collector.py` | Polls three sources on separate clocks, so one failing does not stop the others |
+| `database.py` | Storage, and `IncidentTracker`, which turns readings into incidents |
+| `reports.py` | Every number the pages show |
+| `battery.py` | Battery size and charge estimate |
+| `openevse.py` | The car charger: reading, controlling, and a pretend one for the demo |
+| `ev.py` | Car readings, energy per hour, charges and charger events |
+| `ev_guard.py` | Pauses the car while the house is on battery |
+| `static/js/` | `app.js` routing, `pages.js` pages, `chart.js` charts, `ui.js` helpers |
+
+## What is polled
+
+| Source | Every | Contents |
+|---|---|---|
+| live | 1 min, or 30 s when a car may need pausing | Power, backup time, state, grid voltage |
+| usage | 15 min | Hourly energy and cost, quarter-hour power, grid support |
+| details | 6 h | Daily totals for a month, bill, plan, hardware, Wi-Fi |
+| charger | 20 s | Power, energy, temperature, state |
+
+On first run that gives 24 hours of power and about a month of daily totals.
+Voltage, battery power and outages are known only from the first run onward.
+
+## What is stored
+
+| Table | One row per | Kept |
+|---|---|---|
+| `readings` | live poll | `history_retention_days` |
+| `quarters` | 15 minutes, from Base | `history_retention_days` |
+| `hours`, `days` | hour, local day | forever |
+| `incidents` | incident, with start, end and worst value | forever |
+| `kv` | bill, hardware and Wi-Fi facts | latest only |
+| `ev_readings` | charger poll | `history_retention_days` |
+| `ev_hours`, `ev_sessions`, `ev_events` | hour, charge, event | forever |
+
+Times are Unix seconds. Days are split at midnight in the home's time zone. The
+charge estimate is never stored, so correcting the battery size corrects history.
+
+## Rules worth keeping
+
+- Missing is not zero, except inside `powerFlow`, where Base leaves out zeros.
+- An unknown state never opens or closes an outage. Only a definite one does.
+- Nothing is assumed about a gap between readings longer than 11 minutes.
+- An outage is one incident in the database and two entries in the log:
+  "Switched to battery" and "Back on grid power".
+- Base's totals are never changed. The car's share is taken out of them when
+  shown, so turning the charger off in the config gives the plain totals back.
+- The two meters disagree a little (OpenEVSE assumes 240 V unless told), so the
+  car's share is capped at the total, and small errors land in "House".
+- Car energy comes from the charger's lifetime counter, so a missed poll loses
+  nothing. After a long gap it is spread evenly over the hours missed.
+- A charge lasts from plugging in to unplugging, however often it pauses or the
+  charger loses power in between.
+- If the dashboard itself was off for 15 minutes or more, that is logged,
+  because events may be missing.
+- Switch times are accurate to about a minute. An outage shorter than the gap
+  between two polls can be missed.

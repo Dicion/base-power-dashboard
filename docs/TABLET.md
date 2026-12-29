@@ -1,0 +1,38 @@
+# Wall tablet
+
+Any tablet with a current browser works. Use it in landscape and full screen: the
+layout never scrolls in landscape, and on a short screen the browser's own bars can
+push the bottom of the side panels on the EV and System pages out of view.
+
+Left alone on another page, the dashboard returns to the overview after three
+minutes. `idle_return_seconds` in the config changes that.
+
+## Android
+
+1. Install **Fully Kiosk Browser** and set its start address to the dashboard.
+2. In its settings turn on full screen, keep screen on, and launch on boot. It can
+   also dim the screen and wake it when someone walks up.
+3. Set the tablet's lock screen to None.
+
+On a Samsung tablet, also (names vary a little between versions):
+
+- **Battery protection:** choose Maximum 80%. A tablet held at 100% for months wears
+  its battery and can make it swell. If the screen or back bulges, stop using it.
+- **Never sleeping apps:** add Fully Kiosk, or Samsung may close it.
+- Turn off auto restart and automatic system updates, so it is not left at a lock
+  screen.
+
+## iPad
+
+Open the dashboard in Safari, choose Share, then Add to Home Screen. Set Auto-Lock to
+Never, and use Guided Access to keep it on that page.
+
+## Before mounting it
+
+- Read it from where you will stand. The large numbers carry across a room; the small
+  labels are for up close.
+- Its Wi-Fi access point needs backed-up power to keep working in an outage.
+- The dashboard has no login. If `allow_control` is on, anyone at the tablet can
+  operate the car charger.
+- An OLED screen can keep a faint image of a picture shown for months. Dim it at night,
+  or choose an LCD tablet.

@@ -1,0 +1,12 @@
+services:
+  dashboard:
+    build: .
+    container_name: base-power-dashboard
+    restart: unless-stopped
+    init: true
+    user: "${PUID:-0}:${PGID:-0}"
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - ./config:/app/config
+      - ./data:/app/data

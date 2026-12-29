@@ -1,0 +1,9 @@
+{
+  "name": "Base Power dashboard",
+  "short_name": "Base Power",
+  "start_url": "/",
+  "display": "fullscreen",
+  "background_color": "#f0eeeb",
+  "theme_color": "#1e4d2b",
+  "icons": [{ "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

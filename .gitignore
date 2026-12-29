@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+*.egg-info/
+*.log
+.env
+data/*
+!data/.gitkeep
+# Everything here is private (login, logo) except the template.
+config/*
+!config/config.example.toml

@@ -1,0 +1,104 @@
+# Notes for whoever works on this next
+
+For AI assistants and people changing the code. Users should start at
+[README.md](README.md).
+
+**Look for `site-notes.md` too**, in `config/` or in `../base-power-dashboard-private/`.
+If it exists it is private and says where this install runs, what is attached to it
+and what is still to do. Put anything about one particular home there, never in this
+file or in `docs/`.
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing how data is read
+or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
+`app/providers/base.py`.
+
+## What the owner asked for
+
+- Self-contained in one folder, easy to move and to give away. Every per-install
+  setting and the login live in `config/config.toml`. No Home Assistant.
+- Local network only. The pages load nothing from the internet.
+- No scrolling at 1920x1080. Summary first, tap a tile for its page.
+- Base's colors, with the logo supplied privately because it is their trademark.
+- Every switch to battery and every return to grid is its own line in the log.
+- The car always has its own color and cost, apart from the house. It shows on the
+  overview only while plugged in.
+- Never name a car make or model, and use a generic car icon.
+- With `[openevse] enabled = false`, nothing about a car appears anywhere.
+
+## Things that must stay true
+
+- Base is read-only. Do not add calls to the allowlist that change anything.
+- The dashboard must never raise the car's current above the charger's own limit. An
+  OpenEVSE override can, so the limit is read fresh before every change.
+- Controls need `allow_control = true` and the header `X-Dashboard: 1`. The header
+  is what stops other websites from pressing the buttons.
+- `ev_guard.py` ends only pauses it made, and does nothing while the grid state is
+  unknown.
+- Only one copy may run with real data. Two would both renew the same login and
+  both control the charger. Use `provider = "mock"` for development.
+- Any new setting needs a default, so an older `config.toml` keeps working, plus an
+  explanation in `config/config.example.toml` and `docs/CONFIGURATION.md`.
+
+## Working on it
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e '.[dev]'
+.venv/bin/python -m pytest -q
+./scripts/start.sh                 # local copy; keep provider = "mock"
+./scripts/deploy.sh USER@HOST      # send to the machine that runs it
+```
+
+After a deploy, check `/api/health`: every source should have `"error": null`.
+Browsers left open may need a reload to pick up new pages.
+
+After a layout change, look at every page (`#overview`, `#power`, `#battery`,
+`#grid`, `#energy`, `#ev`, `#events`, `#reports`, `#system`) at 1920x1080,
+1280x800, 1024x768 and a phone size. Above 900x520 in landscape the page cannot
+scroll, so whatever does not fit is **silently cut off**. Compare `scrollHeight`
+with `clientHeight` on the panels; a glance at the screen is not enough.
+
+The version is in `pyproject.toml` and `app/`; search for the old number.
+
+Before a commit, check that no token, email, street address or private IP is staged.
+
+## Known issues
+
+- **Side panels are cut off on short landscape screens**, such as a tablet with the
+  browser's bars showing. Measured overflow, in pixels:
+
+  | Viewport | EV page, side panel | System page, EV section |
+  |---|---|---|
+  | 1280x680 | 63 | 53 |
+  | 1138x711 | 32 | 22 |
+  | 1097x686 | 57 | 62 |
+
+  Every page is clean at 1280x800, 1280x752 and 1463x914. The likely fix is a
+  `max-height` media query in `app/static/style.css` that tightens `.side`, `.facts`,
+  `.car`, `.orders` and `.system .feeds`.
+- Text is at its 12px minimum at 1280x800. A larger-text option has been offered but
+  not asked for.
+
+## OpenEVSE facts that are easy to get wrong
+
+- `amp` is in milliamps, `power` in watts, temperatures in tenths of a degree C,
+  `session_energy` in Wh, but `total_energy` in kWh.
+- States: 0 starting up, 1 no car, 2 connected, 3 charging, 254 sleeping, 255
+  disabled, 4 to 17 faults.
+- **State 0 says "no car" without having looked**, for about 10 seconds after
+  power-up. Such readings are ignored. Trusting them once turned one charge into five.
+- `/config` is also wrong at that moment: `firmware` is blank and the current limit is
+  missing. Such an answer is never kept.
+- `session_energy` runs until the car is unplugged, not until charging stops.
+- Counters are saved to flash every 5 minutes while charging and reloaded on power-up.
+  So after a power cut both the session and the lifetime count can go **down** a
+  little. That is the same charge, not a new one.
+- A car unplugged while the charger has no power leaves the old session total behind,
+  and the next charge continues from it. That is why `ev.py` adds up energy itself.
+- An override, including a pause, may not survive a power cut. The guard checks again
+  at every reading, so an outage pause is put back.
+- In state 255 the firmware always reports "no car". Pausing gave 254 on the charger
+  tested. If a charger gives 255, the dashboard would log an unplug.
+- `POST /override` replaces every property, so send all of them each time.
+  `auto_release` ends the override when the car is unplugged.
+- Written against WiFi firmware 6.0.0 and controller 8.2.2.

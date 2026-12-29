@@ -1,0 +1,165 @@
+import * as pages from "./pages.js";
+import { ago, fill, h, icon, setZone, span, when } from "./ui.js";
+
+const SECTIONS = {
+  overview: "Overview", power: "Power", battery: "Battery", grid: "Grid",
+  energy: "Energy", ev: "EV", events: "Events", reports: "Reports", system: "System",
+};
+const REFRESH = 20000;
+const STALE = 600;
+const $ = (id) => document.getElementById(id);
+
+let page, current, summary, failed = false, skew = 0;
+
+const get = async (path) => {
+  const response = await fetch(`/api/${path}`, { signal: AbortSignal.timeout?.(10000) });
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return response.json();
+};
+
+// -- appearance ---------------------------------------------------------------
+
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const theme = {
+  get: () => localStorage.getItem("theme") || summary?.site.theme || "auto",
+  set(value) { localStorage.setItem("theme", value); theme.apply(); },
+  apply() {
+    const want = theme.get();
+    document.documentElement.dataset.theme = want === "auto" ? (dark.matches ? "dark" : "light") : want;
+  },
+};
+dark.addEventListener("change", theme.apply);
+theme.apply();
+
+// -- navigation ---------------------------------------------------------------
+
+const brand = h("a.brand", { href: "#overview", "aria-label": "Base Power, overview" });
+const logo = h("img", { alt: "Base Power", src: "/brand/logo.svg" });
+logo.addEventListener("error", () => logo.replaceWith(h("span", null, "Base")));
+brand.append(logo);
+function rail() {
+  const shown = Object.entries(SECTIONS).filter(([key]) => key !== "ev" || summary?.ev);
+  if ($("rail").children.length === shown.length + 1) return;
+  fill($("rail"), brand, shown.map(([key, label]) => h("a", { href: `#${key}`, "data-key": key }, icon(key), label)));
+  mark();
+}
+const mark = () => document.querySelectorAll("#rail a[data-key]").forEach((a) => {
+  if (a.dataset.key === current) a.setAttribute("aria-current", "page");
+  else a.removeAttribute("aria-current");
+});
+
+function route() {
+  const [key, ...args] = location.hash.slice(1).split("/");
+  const name = SECTIONS[key] && (key !== "ev" || summary?.ev) ? key : "overview";
+  current = name;
+  mark();
+  $("controls").replaceChildren();
+  const quiet = (promise) => promise?.catch?.(() => { failed = true; status(); });
+  page = pages[name]({
+    controls: $("controls"), theme,
+    get summary() { return summary; },
+    async post(path, body) {
+      const response = await fetch(`/api/${path}`, {
+        method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", "X-Dashboard": "1" },
+      });
+      const answer = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof answer.detail === "string" ? answer.detail : "The charger did not accept that");
+      await refresh();
+    },
+    // A page that is no longer showing must not hear about a late answer.
+    get: (path) => { const mine = name; return get(path).then((d) => (mine === current ? d : new Promise(() => {}))); },
+  }, ...args);
+  page.quiet = quiet;
+  $("view").replaceChildren(page.el);
+  if (summary) page.update?.(summary);
+  heading();
+  scrollTo(0, 0);
+}
+
+// -- the sentence at the top --------------------------------------------------
+
+function sentence(d) {
+  const live = d.live;
+  if (!live) return [d.health.sources.live.error || "Waiting for the first reading from Base", false];
+  if (d.now - live.ts > STALE) return [`No new reading for ${span(d.now - live.ts)}. This is the last known state.`, true];
+  const left = span(live.backup_h * 3600);
+  const car = d.ev?.charging;
+  if (car && live.state === "offGridOutage") return [`The grid is down and the car is charging from the battery. About ${left} left at this rate.`, true];
+  if (d.ev?.paused_for_battery && live.state === "offGridOutage") return [`The grid is down and the car is paused. The battery has about ${left} left at this rate.`, true];
+  switch (live.state) {
+    case "onGrid":
+      if (live.battery_kw >= 0.1) return ["The grid is up and the battery is supporting it", false];
+      if (live.battery_kw <= -0.1) return ["The grid is up and the battery is charging", false];
+      if (car) return [`The grid is up, the battery is ${live.soc >= 97 ? "full" : "ready"} and the car is charging`, false];
+      return [live.soc >= 97 ? "The grid is up and the battery is full" : "The grid is up and the battery is ready", false];
+    case "offGridOutage": return [`The grid is down. The battery has about ${left} left at this rate.`, true];
+    case "offGridNoHomePower": return ["The grid is down and the battery is not powering the house", true];
+    case "offGridOvercurrent":
+    case "offGridOvercurrentStandby": return ["The battery is overloaded. Turn something large off.", true];
+    case "telemetryUnavailable": return ["The battery is not reporting. It will still back up the house.", false];
+    default: return ["Base sent a battery state this dashboard does not know", false];
+  }
+}
+
+function heading() {
+  const title = $("title");
+  if (current === "overview" && summary) {
+    const [text, alert] = sentence(summary);
+    title.textContent = text;
+    title.className = alert ? "alert" : "";
+  } else {
+    title.textContent = SECTIONS[current];
+    title.className = "";
+  }
+  document.title = summary ? `${SECTIONS[current]} · ${summary.site.name}` : "Base Power";
+  const off = summary?.live?.state.startsWith("offGrid");
+  document.querySelector('#rail a[data-key="grid"]')?.classList.toggle("has-alert", Boolean(off));
+}
+
+function status() {
+  const now = Date.now() / 1000 + skew;
+  $("clock").textContent = when(now, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const el = $("fresh");
+  const error = summary?.health.sources.live.error;
+  const age = summary?.live ? now - summary.live.ts : null;
+  el.className = failed || error || age > STALE ? "bad" : "";
+  el.textContent = failed ? "Lost contact with the dashboard server"
+    : error || (age === null ? "Starting up" : `${summary.site.demo ? "Demo data, u" : "U"}pdated ${ago(age)}`);
+}
+
+async function refresh() {
+  try {
+    summary = await get("summary");
+    skew = summary.now - Date.now() / 1000;
+    failed = false;
+    setZone(summary.site.timezone);
+    theme.apply();
+    rail();
+    page.update?.(summary);
+    heading();
+  } catch {
+    failed = true;
+  }
+  status();
+}
+
+// A wall tablet left on a detail page drifts back to the overview.
+let touched = Date.now();
+for (const type of ["pointerdown", "pointermove", "keydown"]) addEventListener(type, () => { touched = Date.now(); }, { passive: true });
+
+addEventListener("hashchange", route);
+document.addEventListener("visibilitychange", () => !document.hidden && refresh());
+
+page = {};
+await refresh();
+rail();
+route();
+setInterval(status, 1000);
+let beat = 0;
+setInterval(async () => {
+  await refresh();
+  beat += 1;
+  if (beat % 3 === 0) page.quiet?.(page.refresh?.());
+  const idle = summary?.site.idle_return;
+  if (idle && current !== "overview" && Date.now() - touched > idle * 1000) location.hash = "overview";
+}, REFRESH);

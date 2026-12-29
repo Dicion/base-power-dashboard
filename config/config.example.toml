@@ -1,0 +1,63 @@
+# Copy this file to config/config.toml, or run ./scripts/setup.sh.
+# config.toml is the only per-install file. It holds your login: never share it.
+# Restart the dashboard after changing anything here.
+
+[display]
+site_name = "My Base Power"
+# "auto" follows each device, or force "light" or "dark".
+theme = "auto"
+# A tablet left on another page goes back to the overview after this long. 0 = never.
+idle_return_seconds = 180
+# Blank uses the time zone Base has for your address.
+timezone = ""
+
+[collector]
+# "mock" shows made-up data and needs no account. ./scripts/login.sh sets "base".
+provider = "mock"
+# Base itself refreshes about once a minute, so faster gains nothing. Minimum 30.
+poll_interval_seconds = 60
+# Minute-by-minute detail is kept this long. Hourly and daily totals are kept forever.
+history_retention_days = 365
+
+[incidents]
+# Outside this band is logged as a voltage problem (240 V service, plus or minus 5%).
+voltage_low = 228
+voltage_high = 252
+
+[battery]
+# 0 detects the size from your hardware. Set it only if System shows the wrong size.
+capacity_kwh = 0
+
+[openevse]
+# An OpenEVSE car charger on your network. With enabled = false nothing about a
+# car appears anywhere.
+enabled = false
+# Its IP address. Reserve it in your router so it does not change.
+address = "192.168.1.50"
+# Only if you set a password on the charger's own page.
+username = ""
+password = ""
+# true adds buttons to pause, resume, lower the current and set an energy limit.
+# The dashboard has no login, so anyone on your network could press them.
+allow_control = false
+# true pauses the car when the grid goes down, so the battery is kept for the
+# house, and lets it go again once the grid is back. Needs allow_control = true.
+# The switch on the System page changes this line.
+pause_on_battery = false
+# Optional, for rough miles added. One number, or the lowest and highest if
+# different cars use it, such as [2.5, 3.5]. Empty hides miles.
+miles_per_kwh = []
+
+[server]
+# With Docker, change the port with PORT in .env instead.
+host = "0.0.0.0"
+port = 8080
+database_path = "data/base-power.db"
+
+[base]
+# Filled in by ./scripts/login.sh.
+api_url = "https://dashboard.baseapis.net"
+email = ""
+address_id = ""
+client_token = ""
+session_id = ""
