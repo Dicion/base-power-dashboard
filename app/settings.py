@@ -3,22 +3,28 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Any
 
 from pydantic import BaseModel
 
+from .chargers import MODELS, login_of, missing
 from .config import ENVIRONMENT, Config
 from .ifttt import clean_key
 
 # What the page calls each setting: its name in Config, and its place in the file.
 CAR = {
-    "enabled": ("ev_enabled", ("openevse", "enabled")),
-    "address": ("ev_address", ("openevse", "address")),
-    "username": ("ev_username", ("openevse", "username")),
-    "password": ("ev_password", ("openevse", "password")),
-    "allow_control": ("ev_control", ("openevse", "allow_control")),
-    "miles_per_kwh": ("ev_miles_per_kwh", ("openevse", "miles_per_kwh")),
+    "enabled": ("ev_enabled", ("charger", "enabled")),
+    "model": ("ev_model", ("charger", "model")),
+    "address": ("ev_address", ("charger", "address")),
+    "username": ("ev_username", ("charger", "username")),
+    "password": ("ev_password", ("charger", "password")),
+    "serial": ("ev_serial", ("charger", "serial")),
+    "allow_control": ("ev_control", ("charger", "allow_control")),
+    "miles_per_kwh": ("ev_miles_per_kwh", ("charger", "miles_per_kwh")),
 }
+# What gets the dashboard into one charger, and must not follow to another.
+LOGIN = ("address", "username", "password", "serial")
 IFTTT = {
     "enabled": ("ifttt_enabled", ("ifttt", "enabled")),
     "key": ("ifttt_key", ("ifttt", "key")),
@@ -29,9 +35,11 @@ class CarSettings(BaseModel):
     """Whatever is left out stays as it is. An empty password removes it."""
 
     enabled: bool | None = None
+    model: str | None = None
     address: str | None = None
     username: str | None = None
     password: str | None = None
+    serial: str | None = None
     allow_control: bool | None = None
     miles_per_kwh: str | None = None
 
@@ -56,9 +64,17 @@ def public(config: Config) -> dict[str, Any]:
     return {
         "ev": {
             "enabled": config.ev_enabled,
+            "model": config.ev_model,
+            "models": [
+                {"id": kind.id, "name": kind.name, "tested": kind.tested, "controls": sorted(kind.controls),
+                 "untested": kind.untested, "note": kind.note,
+                 "boxes": {name: {"label": b.label, "hint": b.hint} for name, b in kind.boxes.items()}}
+                for kind in MODELS.values()
+            ],
             "address": config.ev_address,
             "username": config.ev_username,
             "has_password": bool(config.ev_password),
+            "serial": config.ev_serial,
             "allow_control": config.ev_control,
             "miles_per_kwh": ", ".join(f"{m:g}" for m in config.ev_miles_per_kwh),
             "locked": locked(config, CAR),
@@ -104,22 +120,36 @@ def _changes(config: Config, table: dict[str, Any], given: dict[str, Any]) -> di
 def car_changes(config: Config, asked: CarSettings) -> dict[str, Any]:
     """The settings to save, by the name the page uses. Raises SettingsError."""
     new = _changes(config, CAR, asked.model_dump(exclude_none=True))
+    model = new.get("model", config.ev_model)
+    if model not in MODELS:
+        raise SettingsError("Choose a charger model from the list")
+    if model != config.ev_model:
+        if set(LOGIN) & set(locked(config, CAR)):
+            raise SettingsError("This charger is set up in the compose file, so change the model there too")
+        new = {**dict.fromkeys(LOGIN, ""), **new}
+    for name in set(LOGIN) & set(new) - set(MODELS[model].boxes):
+        new[name] = ""
     if "address" in new:
         new["address"] = _address(new["address"])
     if "username" in new:
         new["username"] = _plain(new["username"].strip(), "user name")
     if "password" in new:
         new["password"] = _plain(new["password"], "password")
-    elif config.ev_password and new.get("address", config.ev_address) != config.ev_address:
+    if "serial" in new:
+        new["serial"] = new["serial"].strip()
+        if new["serial"] and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", new["serial"]):
+            raise SettingsError("The serial number is letters and numbers only")
+    if "password" not in new and config.ev_password and new.get("address", config.ev_address) != config.ev_address:
         # Never hand the old charger's password to whatever is at the new address.
         if "password" in locked(config, CAR):
             raise SettingsError("The password is set in the compose file, so change the address there too")
         new["password"] = ""
     if "miles_per_kwh" in new:
         new["miles_per_kwh"] = _miles(new["miles_per_kwh"])
-    if new.get("enabled", config.ev_enabled) and not new.get("address", config.ev_address) \
-            and config.provider != "mock":
-        raise SettingsError("Enter the charger's address first")
+    if new.get("enabled", config.ev_enabled) and config.provider != "mock":
+        login = replace(login_of(config), **{name: new[name] for name in LOGIN if name in new})
+        if needs := missing(model, login):
+            raise SettingsError(f"Enter the charger's {needs} first" if needs == "address" else f"Enter the {needs} first")
     return new
 
 

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from .chargers import MODELS
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "config" / "config.example.toml"
 # In the image, because the config folder there is covered by the user's own.
@@ -30,6 +31,8 @@ _EXPECTED = {_yes_or_no: "Use true or false.", int: "Use a whole number.", float
 # Settings that can also come from the environment, for a NAS whose files are hard to
 # reach. The login is not here because Base replaces it, and pause_on_battery is not
 # because the switch on the System page has to be able to change it.
+# The OPENEVSE_ names are from before other chargers. They still work, and a CHARGER_
+# name beats one, so those come later.
 ENVIRONMENT: dict[str, tuple[str, str, Callable[[str], Any]]] = {
     "SITE_NAME": ("display", "site_name", str),
     "THEME": ("display", "theme", str),
@@ -41,12 +44,20 @@ ENVIRONMENT: dict[str, tuple[str, str, Callable[[str], Any]]] = {
     "VOLTAGE_LOW": ("incidents", "voltage_low", float),
     "VOLTAGE_HIGH": ("incidents", "voltage_high", float),
     "BATTERY_CAPACITY_KWH": ("battery", "capacity_kwh", float),
-    "OPENEVSE_ENABLED": ("openevse", "enabled", _yes_or_no),
-    "OPENEVSE_ADDRESS": ("openevse", "address", str),
-    "OPENEVSE_USERNAME": ("openevse", "username", str),
-    "OPENEVSE_PASSWORD": ("openevse", "password", str),
-    "OPENEVSE_ALLOW_CONTROL": ("openevse", "allow_control", _yes_or_no),
-    "OPENEVSE_MILES_PER_KWH": ("openevse", "miles_per_kwh", _numbers),
+    "OPENEVSE_ENABLED": ("charger", "enabled", _yes_or_no),
+    "OPENEVSE_ADDRESS": ("charger", "address", str),
+    "OPENEVSE_USERNAME": ("charger", "username", str),
+    "OPENEVSE_PASSWORD": ("charger", "password", str),
+    "OPENEVSE_ALLOW_CONTROL": ("charger", "allow_control", _yes_or_no),
+    "OPENEVSE_MILES_PER_KWH": ("charger", "miles_per_kwh", _numbers),
+    "CHARGER_ENABLED": ("charger", "enabled", _yes_or_no),
+    "CHARGER_MODEL": ("charger", "model", str.lower),
+    "CHARGER_ADDRESS": ("charger", "address", str),
+    "CHARGER_USERNAME": ("charger", "username", str),
+    "CHARGER_PASSWORD": ("charger", "password", str),
+    "CHARGER_SERIAL": ("charger", "serial", str),
+    "CHARGER_ALLOW_CONTROL": ("charger", "allow_control", _yes_or_no),
+    "CHARGER_MILES_PER_KWH": ("charger", "miles_per_kwh", _numbers),
     "IFTTT_ENABLED": ("ifttt", "enabled", _yes_or_no),
     "IFTTT_KEY": ("ifttt", "key", str),
 }
@@ -112,9 +123,11 @@ class Config:
     voltage_low: float = 228
     voltage_high: float = 252
     ev_enabled: bool = False
+    ev_model: str = "openevse"
     ev_address: str = ""
     ev_username: str = ""
     ev_password: str = ""
+    ev_serial: str = ""
     ev_control: bool = False
     ev_pause_on_battery: bool = False
     ev_miles_per_kwh: tuple[float, ...] = ()
@@ -150,7 +163,12 @@ class Config:
         display = values.get("display", {})
         battery = values.get("battery", {})
         incidents = values.get("incidents", {})
-        ev = values.get("openevse", {})
+        ev = values.get("charger", {})
+        if ev.get("model", cls.ev_model) == "openevse":
+            # Where these were before there were other models.
+            ev = {**values.get("openevse", {}), **ev}
+        if str(ev.get("model", cls.ev_model)) not in MODELS:
+            raise ConfigError(f"Unknown charger model \"{ev['model']}\". Use one of: {', '.join(MODELS)}.")
         ifttt = values.get("ifttt", {})
         miles = ev.get("miles_per_kwh", [])
         return cls(
@@ -183,9 +201,11 @@ class Config:
             voltage_low=float(incidents.get("voltage_low", cls.voltage_low)),
             voltage_high=float(incidents.get("voltage_high", cls.voltage_high)),
             ev_enabled=bool(ev.get("enabled", cls.ev_enabled)),
+            ev_model=str(ev.get("model", cls.ev_model)),
             ev_address=str(ev.get("address", "")),
             ev_username=str(ev.get("username", "")),
             ev_password=str(ev.get("password", "")),
+            ev_serial=str(ev.get("serial", "")),
             ev_control=bool(ev.get("allow_control", cls.ev_control)),
             ev_pause_on_battery=bool(ev.get("pause_on_battery", cls.ev_pause_on_battery)),
             ev_miles_per_kwh=tuple(

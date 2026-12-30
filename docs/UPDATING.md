@@ -5,7 +5,7 @@ dashboard records nothing while it restarts.
 
 ## Is there a new version?
 
-1. Your version is under the logo at the top left, such as v0.7.0. On a phone it is at the
+1. Your version is under the logo at the top left, such as v0.8.0. On a phone it is at the
    top right.
 2. Compare it with the newest number on the
    [versions page](https://github.com/Dicion/base-power-dashboard/pkgs/container/base-power-dashboard).
@@ -89,10 +89,10 @@ affected by this.
    [versions page](https://github.com/Dicion/base-power-dashboard/pkgs/container/base-power-dashboard).
 2. In your Docker app, open the project and edit its YAML. This is the text you pasted in
    when you installed it.
-3. Change the end of the `image` line to that number. For version 0.7.2:
+3. Change the end of the `image` line to that number. For version 0.8.0:
 
    ```yaml
-       image: ghcr.io/dicion/base-power-dashboard:0.7.2
+       image: ghcr.io/dicion/base-power-dashboard:0.8.0
    ```
 
    Change nothing else.

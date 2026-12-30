@@ -9,19 +9,18 @@ from typing import Any
 import httpx
 
 from .auth import AuthenticationError
+from .chargers.base import ChargerError
 from .config import Config
 from .database import Database, IncidentTracker
 from .ev import EVLog
 from .ev_guard import Guard
 from .ifttt import Notifier
 from .models import OUTAGE_STATES
-from .openevse import NotACharger
 from .pace import Pace, retry_after
 
 USAGE_EVERY = 900
 DETAILS_EVERY = 6 * 3600
 RETRY_FIRST = 60
-CHARGER_EVERY = 20
 
 
 class Collector:
@@ -46,7 +45,7 @@ class Collector:
         }
         self.sources = {name: _source(seconds) for name, seconds in every.items()}
         if charger:
-            self.sources["charger"] = _source(CHARGER_EVERY)
+            self.sources["charger"] = _source(charger.every)
         self._tasks: list[asyncio.Task] = []
         self._car_tasks: list[asyncio.Task] = []
 
@@ -85,7 +84,7 @@ class Collector:
             self.tracker.charger(int(time.time()), None)
         self.charger, self.ev, self.guard = charger, ev, guard
         if charger:
-            self.sources.setdefault("charger", _source(CHARGER_EVERY))
+            self.sources.setdefault("charger", _source(charger.every))
         self._start_car()
 
     async def stop(self) -> None:
@@ -109,6 +108,7 @@ class Collector:
             self.guard.wake.clear()
             try:
                 if await self.guard.step():
+                    await asyncio.sleep(self.charger.settles)
                     await self.poll("charger")
             except Exception:
                 logging.exception("Unexpected error in the battery guard")
@@ -153,15 +153,16 @@ class Collector:
                 return self.every(name)
             except Exception as exc:
                 source["failures"] += 1
-                source["error"] = describe(exc, "The charger" if name == "charger" else "Base")
+                source["error"] = describe(exc, (self.charger.cloud or "The charger") if name == "charger" else "Base")
                 logging.warning("%s poll failed: %s", name, source["error"])
-                if not isinstance(exc, (httpx.HTTPError, AuthenticationError, NotACharger)):
+                if not isinstance(exc, (httpx.HTTPError, AuthenticationError, ChargerError)):
                     logging.exception("Unexpected error in %s poll", name)
                 if name == "live":
                     self.tracker.poll_failed(int(time.time()))
                 elif name == "charger":
                     self.tracker.charger_failed(int(time.time()))
-                    return source["every"]
+                    if not self.charger.cloud:
+                        return source["every"]
                 return retry_after(exc, source["failures"], RETRY_FIRST)
 
     async def _charger(self) -> None:
@@ -214,18 +215,16 @@ async def _cancel(tasks: list[asyncio.Task]) -> None:
 
 def describe(exc: Exception, who: str = "Base") -> str:
     """A message fit for the wall: says what is wrong, never leaks a URL or token."""
-    if isinstance(exc, AuthenticationError):
+    if isinstance(exc, (AuthenticationError, ChargerError)):
         return str(exc)
-    if isinstance(exc, NotACharger):
-        return "What answers at that address is not an OpenEVSE charger"
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code
-        if who != "Base" and code in (401, 403):
-            return "The charger wants a password. Set it on the System page, under Settings"
+        if who == "The charger" and code in (401, 403):
+            return "The charger did not accept the password, or wants one. Set it on the System page, under Settings"
         return f"{who} answered with HTTP {code}"
     if isinstance(exc, httpx.TimeoutException):
         return f"{who} did not answer in time"
     if isinstance(exc, httpx.HTTPError):
-        return "Could not reach Base over the internet" if who == "Base" else (
-            "Could not reach the charger. Check its address, and that it has power")
+        return "Could not reach the charger. Check its address, and that it has power" if who == "The charger" else (
+            f"Could not reach {who} over the internet")
     return f"Unexpected problem ({type(exc).__name__}); see the log"

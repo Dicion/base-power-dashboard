@@ -15,7 +15,7 @@ from app.ev import EVLog
 from app.ifttt import Notifier, SendError, clean_key
 from app.main import make_app
 from app.models import Reading
-from app.openevse import CHARGING, CONNECTED, ChargerReading
+from app.chargers.base import CHARGING, CONNECTED, ChargerReading
 
 KEY = "abcDEF_123-secret"
 OURS = {"X-Dashboard": "1"}
@@ -208,6 +208,7 @@ def test_secrets_are_kept_but_never_shown_and_do_not_follow_a_new_address(tmp_pa
 @pytest.mark.parametrize("path, body", [
     ("ev", {"address": "http://192.0.2.1/other?x=1"}), ("ev", {"address": "me:pw@192.0.2.1"}),
     ("ev", {"miles_per_kwh": "lots"}), ("ev", {"miles_per_kwh": "1,2,3"}), ("ev", {"username": "a\nb"}),
+    ("ev", {"model": "wallbox", "serial": "../1"}),
     ("ifttt", {"enabled": True}), ("ifttt", {"key": "nope"}),
 ])
 def test_settings_that_make_no_sense_are_refused_and_nothing_is_saved(tmp_path, path, body):
@@ -231,6 +232,29 @@ def test_settings_from_the_compose_file_are_locked(tmp_path, monkeypatch):
 
     app = _app(tmp_path, monkeypatch, OPENEVSE_ADDRESS="192.0.2.1", IFTTT_KEY=KEY)
     assert _with(app, work) == (["address"], ["key"], 422, 200)
+
+
+def test_changing_the_model(tmp_path):
+    async def work(client):
+        post = lambda body, path="settings/ev": client.post(f"/api/{path}", json=body, headers=OURS)
+        await post({"enabled": True, "address": "192.0.2.1", "username": "me", "password": "hunter22",
+                    "allow_control": True})
+        assert (await post({"action": "pause"}, "ev/control")).status_code == 200
+        # Same address or not, the next one never gets the last one's password.
+        await post({"model": "tesla", "address": "192.0.2.1"})
+        saved = Config.load(tmp_path / "config.toml")
+        assert (saved.ev_model, saved.ev_address, saved.ev_username, saved.ev_password) == ("tesla", "192.0.2.1", "", "")
+        ev = (await client.get("/api/summary")).json()["ev"]
+        assert (ev["model"], ev["control"]) == ("Tesla Wall Connector", False)
+        assert (await post({"action": "pause"}, "ev/control")).status_code == 403
+        assert (await post({"model": "zappy"})).status_code == 422
+        await post({"model": "wallbox", "address": "192.0.2.1", "username": "a@b.c", "password": "x", "serial": "12"})
+        shown = (await client.get("/api/settings")).json()["ev"]
+        assert (shown["address"], shown["serial"], shown["has_password"]) == ("", "12", True)
+        assert [m["id"] for m in shown["models"] if m["tested"]] == ["openevse"]
+        return True
+
+    assert _with(_app(tmp_path), work)
 
 
 def test_another_chargers_lifetime_count_is_not_energy(tmp_path):
@@ -273,7 +297,8 @@ class Chargers:
 
 def test_moving_to_another_charger_while_running(tmp_path, monkeypatch):
     from app import main
-    from app.openevse import OpenEVSE
+    from app.chargers import login_of
+    from app.chargers.openevse import OpenEVSE
     from app.providers import MockProvider
 
     class Out(MockProvider):
@@ -284,11 +309,11 @@ def test_moving_to_another_charger_while_running(tmp_path, monkeypatch):
 
     chargers, made = Chargers(), []
 
-    def charger(*given):
-        made.append(OpenEVSE(*given, transport=httpx.MockTransport(chargers)))
+    def charger(config):
+        made.append(OpenEVSE(login_of(config), transport=httpx.MockTransport(chargers)))
         return made[-1]
 
-    monkeypatch.setattr(main, "OpenEVSE", charger)
+    monkeypatch.setattr(main, "make_charger", charger)
     monkeypatch.setattr(main, "BasePowerProvider", lambda *_: Out())
 
     async def work(client):

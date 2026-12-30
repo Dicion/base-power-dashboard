@@ -23,7 +23,9 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
 - Every switch to battery and every return to grid is its own line in the log.
 - The car always has its own color and cost, apart from the house. It shows on the
   overview only while plugged in.
-- Never name a car make or model, and use a generic car icon.
+- Never name a car make or model, and use a generic car icon. Naming a charger's maker is fine.
+- Car charger support is one switch and a dropdown of models. Another model is another
+  entry, not other changes: see [docs/CHARGERS.md](docs/CHARGERS.md#adding-a-model).
 - With the charger turned off, nothing about a car appears anywhere except its own settings.
 - Common settings are on the page, in a Settings tab next to Status, and need no restart.
 - The page says plainly that automations wait for the polling rate.
@@ -35,9 +37,14 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
 - Base is read-only. Do not add calls to the allowlist that change anything.
 - The dashboard must never raise the car's current above the charger's own limit. An
   OpenEVSE override can, so the limit is read fresh before every change.
+- Untested charger models may have a pause, as the owner wants people to be able to try it. The
+  page must say it was not tried. Changing the current needs a real charger to test on first.
+- A pause made from here must not outlast the car. Unless a charger is known to end it on
+  unplugging, `ev_guard.py` does, for pauses by a person too.
+- The old `[openevse]` part of the config and the `OPENEVSE_` names keep working.
 - Controls need `allow_control = true` and the header `X-Dashboard: 1`. The header
   is what stops other websites from pressing the buttons.
-- `ev_guard.py` ends only pauses it made, and does nothing while the grid state is
+- `ev_guard.py` ends only pauses made from here, and does nothing while the grid state is
   unknown.
 - Only one copy may run with real data. Two would both renew the same login and
   both control the charger. Use `provider = "mock"` for development.
@@ -80,9 +87,10 @@ Every push to `main` on GitHub runs the tests, then publishes the image for Inte
 ARM64 and ARMv7 to `ghcr.io/dicion/base-power-dashboard`, which NAS users pull. So a
 push is a release. See `.github/workflows/image.yml`.
 
-**Raise the version with every change to the code.** The image is also published under
-that number, and people on a NAS update by typing it in. Reusing one means they never
-get the change. Changes to the docs alone do not need it.
+**Raise the version once per push that changes the code**, from the number on GitHub, not from
+the last commit here: `git show origin/main:pyproject.toml`. Several commits waiting to be pushed
+share one number. The image is also published under it, and people on a NAS update by typing it
+in, so a number that was pushed is never used again. Changes to the docs alone do not need one.
 
 The `.cmd` files were tested in Wine with a stand-in for Docker, not on real Windows.
 

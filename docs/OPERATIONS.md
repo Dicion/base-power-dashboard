@@ -16,7 +16,10 @@ docker logs --tail 50 base-power-dashboard
 | Base answered with HTTP 4xx or 5xx | A fault at Base, or they changed the service. It waits longer after each try, up to about 20 minutes |
 | Lost contact with the dashboard server | The browser cannot reach the container |
 | Could not reach the charger, or it did not answer in time | It has no power or Wi-Fi, or its address changed. Check the address under System, then Settings |
-| What answers at that address is not an OpenEVSE charger | Another device has that address now. Find the charger's new one, and reserve it in your router |
+| What answers at that address is not ... | Another device has that address, or it is another model. Find the charger's address, and reserve it in your router |
+| Emporia or Wallbox did not accept the email and password | Type them again under System, then Settings. It tries again after longer and longer waits, up to about an hour |
+| This Wallbox account may not control that charger | Make the account an admin of the charger in Wallbox's app or website |
+| This account has several chargers | Copy the serial number of the one to watch from the message, and save it under System, then Settings |
 | IFTTT did not accept the key | Copy the key again from IFTTT's Webhooks page. IFTTT messages are shown under System, then Settings |
 | Could not reach IFTTT, or it did not answer in time | Your internet or IFTTT is down. It tries again while the message is still true |
 | IFTTT says too many messages were sent | Your IFTTT plan's limit. Check your account there |

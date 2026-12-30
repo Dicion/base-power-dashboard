@@ -9,6 +9,7 @@ import time
 import httpx
 
 from .auth import AuthenticationError
+from .chargers.base import LoginRefused
 
 FASTEST, SLOWEST = 30, 600
 # An open page asks this server for news every 20 seconds. Quiet for longer than
@@ -58,7 +59,7 @@ class Pace:
 
 
 def retry_after(exc: Exception, failures: int, first: int) -> float:
-    """How long to leave Base alone after it failed this many times in a row.
+    """How long to leave a service alone after it failed this many times in a row.
 
     Doubles each time, and is never quite the same twice, so that many dashboards
     do not all come back at one moment while Base is recovering.
@@ -66,7 +67,7 @@ def retry_after(exc: Exception, failures: int, first: int) -> float:
     limit = 900
     if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
         limit = 120  # Most likely this home's own internet, which costs Base nothing.
-    elif isinstance(exc, AuthenticationError):
+    elif isinstance(exc, (AuthenticationError, LoginRefused)):
         limit = 3600  # Only signing in again helps.
     wait = min(limit, first * 2 ** min(failures - 1, 10))
     asked = 0.0

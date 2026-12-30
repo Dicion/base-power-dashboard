@@ -207,9 +207,9 @@ services:
       - "8080:8080"
     environment:
       SITE_NAME: ""
-      OPENEVSE_ENABLED: ""
-      OPENEVSE_ADDRESS: ""
-      OPENEVSE_ALLOW_CONTROL: ""
+      CHARGER_ENABLED: ""
+      CHARGER_ADDRESS: ""
+      CHARGER_ALLOW_CONTROL: ""
     volumes:
       - ./config:/app/config
       - ./data:/app/data
@@ -329,8 +329,9 @@ and use the switch under Polling rate. It asks Base for news less often.
 ### Change a setting
 
 The common ones are on the dashboard itself: open **System**, then **Settings**. They take
-effect at once, on every kind of device. For an **OpenEVSE car charger**, enter its
-address there and turn it on. It is off until you do.
+effect at once, on every kind of device. For a **car charger**, choose
+its model there, fill in what it asks for, and turn it on. It is off until you do. See
+[which chargers work](CHARGERS.md).
 
 The rest are in `config/config.toml`, in the dashboard's folder. It appears after the
 first start. Open it with Notepad, TextEdit or any plain text editor, change what you
@@ -343,16 +344,16 @@ there is locked on the Settings page. For example, for a charger:
 
 ```yaml
     environment:
-      OPENEVSE_ENABLED: "true"
-      OPENEVSE_ADDRESS: "192.168.1.50"
-      OPENEVSE_ALLOW_CONTROL: "true"
+      CHARGER_ENABLED: "true"
+      CHARGER_ADDRESS: "192.168.1.50"
+      CHARGER_ALLOW_CONTROL: "true"
 ```
 
-`OPENEVSE_ALLOW_CONTROL` adds buttons to pause the car and change its current. Leave it
+`CHARGER_ALLOW_CONTROL` adds buttons to pause the car and change its current. Leave it
 blank to only watch. With it on, the Settings page also has a switch that pauses the car
 during an outage.
 
-With plain Docker, add them to the `docker run` line, such as `-e OPENEVSE_ENABLED=true`.
+With plain Docker, add them to the `docker run` line, such as `-e CHARGER_ENABLED=true`.
 All the names are in [CONFIGURATION.md](CONFIGURATION.md#settings-without-the-file). A
 restart is not enough here: the container has to be recreated, which redeploying does.
 
@@ -384,7 +385,7 @@ docker logs --tail 50 base-power-dashboard
 | `Cannot create` or `the data folder cannot be used` | The container may not write to your folders. Allow it to in the folder's permissions. On a NAS you can also add `user: "1000:1000"` under `restart:`, with the user and group ID of someone who may |
 | The same, and `data` is on another machine | Move `data` to a disk in the machine itself. Network shares often break databases |
 | `is set to something it cannot be` | Fix that line under `environment`. `true` and `false` need quotes there |
-| `OpenEVSE is turned on but has no address` | Fill in `OPENEVSE_ADDRESS`, or `address` under `[openevse]` in the file |
+| `The car charger is turned on but its address is missing` | Fill in `CHARGER_ADDRESS`, or `address` under `[charger]` in the file |
 | `There is a mistake in config.toml` | Fix the line it names. Text needs quotes, `true` and `false` do not |
 | `port is already allocated` | Something else uses 8080. On a NAS change the first number in `"8080:8080"`. With the scripts, copy `.env.example` to `.env` and change the number in it |
 | `permission denied` with `docker.sock`, on Linux | Log out and back in after step 1, or restart |

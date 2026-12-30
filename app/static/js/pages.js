@@ -539,7 +539,7 @@ export function ev(ctx) {
   const title = h("h2");
   const top = h("section.panel", null, title, bars.el);
   const ranges = segments([["24h", "24 h"], ["7d", "7 days"], ["30d", "30 days"]], span30, (v) => { span30 = v; chosen = null; draw(); }, "Time range");
-  const modes = segments([["energy", "Energy"], ["power", "Power"], ["temp", "Temperature"]], mode, (v) => { mode = v; chosen = null; draw(); }, "Show");
+  const modes = segments([["energy", "Energy"], ["power", "Power"], ctx.summary.ev.temp_c != null && ["temp", "Temperature"]].filter(Boolean), mode, (v) => { mode = v; chosen = null; draw(); }, "Show");
   ctx.controls.append(ranges, modes);
   const perKwh = ctx.summary.ev.miles_per_kwh;
   const phone = matchMedia("(max-width: 899px)").matches;
@@ -629,11 +629,13 @@ export function ev(ctx) {
         ["Plugged in", `${span(ctx.summary.now - x.started_at)} ago`]]));
 
     if (!e.control) fill(orders);
-    else if (!e.connected) fill(orders, h("p.note", { style: "padding:.4rem 0" }, "Pause, current and limit controls appear when a car is plugged in."));
+    else if (!e.connected) fill(orders, h("p.note", { style: "padding:.4rem 0" }, `${e.actions.length > 1 ? "Pause, current and limit controls appear" : "A pause button appears"} when a car is plugged in.`));
     else {
       if (panelOrders.parentNode !== orders) fill(orders, panelOrders);
       main.textContent = busy ? "Asking the charger" : e.paused_for_battery ? "Charge anyway" : e.paused ? "Resume charging" : "Pause charging";
       main.disabled = busy;
+      amps.el.hidden = !e.actions.includes("current");
+      limit.el.hidden = !e.actions.includes("limit");
       main.onclick = () => send(e.paused ? "resume" : "pause");
       const top24 = e.max_amps || 6;
       amps.set({ now: e.override_amps || top24, low: 6, high: top24, text: (v) => `${v} A`, commit: (v) => send("current", v) });
@@ -648,9 +650,10 @@ export function ev(ctx) {
       price && perKwh.length ? ["Per mile", [...new Set([price / perKwh.at(-1), price / perKwh[0]].map((v) => num(v * 100, 1)))].join("–") + "¢"] : null,
       data.share !== null && ["Share of the home, 30 days", `${num(data.share * 100, 0)}%`]]),
     h("h2", null, "Charger"), facts([
-      ["All time", kwh(data.lifetime_kwh)],
-      ["Temperature", e.temp_c === null ? "–" : `${num(e.temp_c, 0)} °C`],
-      ["Set to", e.max_amps ? `${e.max_amps} A at most` : "–"],
+      ["Model", e.model],
+      data.lifetime_kwh != null && ["All time", kwh(data.lifetime_kwh)],
+      e.temp_c != null && ["Temperature", `${num(e.temp_c, 0)} °C`],
+      e.max_amps && ["Set to", `${e.max_amps} A at most`],
       info.ground_faults > 0 && ["No-ground faults logged", String(info.ground_faults), { bad: true }],
       info.gfci_trips > 0 && ["GFCI trips logged", String(info.gfci_trips), { bad: true }],
       info.gfci_check === false && ["GFCI self-test", "Turned off", { bad: true }]]));
@@ -673,7 +676,7 @@ export function ev(ctx) {
 }
 
 const SOURCES = { live: ["Battery and power", "Charge, power, voltage"], usage: ["Hourly usage", "Energy, cost, grid support"], details: ["Account and history", "Daily totals, bill, hardware"],
-  charger: ["Car charger", "OpenEVSE on this network"] };
+  charger: ["Car charger", ""] };
 
 export function system(ctx, tab) {
   const settings = tab === "settings";
@@ -693,17 +696,17 @@ function statusTab(ctx) {
         const src = d.health.sources[key];
         return h("div", { style: "padding:.8rem 0;border-top:1px solid var(--rule)" },
           h("strong", null, dot(src.error ? "alert" : src.ok_at ? "good" : ""), title),
-          h("div.note", null, what),
+          h("div.note", null, key === "charger" && d.ev ? `${d.ev.model}, ${d.ev.cloud ? "over the internet" : "on this network"}` : what),
           h("div", { style: src.error ? "color:var(--alert)" : "" }, src.error || (src.ok_at ? `Updated ${ago(d.now - src.ok_at)}` : "Waiting for the first answer"),
             h("span.note", null, `, checked every ${src.every < 60 ? `${src.every} seconds` : span(src.every)}`)));
       }),
       h("p.note", { style: "margin-top:auto" }, "This dashboard only reads from Base. It has no way to control the battery. During an outage it needs your internet connection to stay up to date."));
     const e = d.ev, charger = data.ev || {};
     if (e) {
-      fill(car, h("h2", null, "Car charger"), facts([["Right now", evDoing(e)], ["Address", e.address || "–"],
+      fill(car, h("h2", null, "Car charger"), facts([["Right now", evDoing(e)], ["Model", e.model], e.address && ["Address", e.address],
         ["Firmware", [charger.wifi_firmware, charger.firmware].filter(Boolean).join(", ") || "–"],
-        ["Wi-Fi signal", charger.wifi_dbm ? `${num(charger.wifi_dbm, 0)} dBm` : "–"],
-        ["Pause on battery", e.pause_on_battery ? "On" : "Off"]]));
+        charger.wifi_dbm && ["Wi-Fi signal", `${num(charger.wifi_dbm, 0)} dBm`],
+        e.control && ["Pause on battery", e.pause_on_battery ? "On" : "Off"]]));
     }
     const { info, device } = data;
     const wifi = (info.wifi_networks || []).find((n) => n.ssid === device.wifi?.ssid) || {};
@@ -748,14 +751,25 @@ function field(text, { hint = "", secret, remove } = {}) {
     autocomplete: secret ? "new-password" : "off", autocapitalize: "none", spellcheck: "false" });
   const clear = remove && h("button.button", { type: "button", hidden: true, "aria-label": `Remove the saved ${text.toLowerCase()}` }, "Remove");
   if (clear) clear.addEventListener("click", remove);
+  const label = h("label", { for: id }, text);
   return {
-    el: h("div.field", null, h("label", { for: id }, text), input, clear), input,
+    el: h("div.field", null, label, input, clear), input,
+    ask(name, example) { label.textContent = name; hint = example; if (!secret) input.placeholder = hint; },
     set(value, locked, saved) {
       input.value = value;
       input.disabled = locked;
       if (secret) input.placeholder = saved ? "Saved" : hint;
       if (clear) clear.hidden = !saved || locked;
     },
+  };
+}
+
+// A labelled list to choose one thing from.
+function choice(text) {
+  const id = `field-${++labels}`, input = h("select", { id });
+  return {
+    el: h("div.field", null, h("label", { for: id }, text), input), input,
+    offer(options) { if (!input.length) input.append(...options.map(([value, name]) => h("option", { value }, name))); },
   };
 }
 
@@ -796,29 +810,54 @@ function settingsTab(ctx) {
   // Car charger
   const isLocked = (part, name) => saved[part].locked.includes(name);
   const carForm = settingsForm(ctx, "settings/ev", () => carValues(), load);
-  const address = field("Address", { hint: "192.168.1.50" });
-  const username = field("User name", { hint: "Only if it has one" });
-  const password = field("Password", { hint: "Only if it has one", secret: true, remove: () => carForm.send({ password: "" }) });
+  // Which of these a model needs, and what it calls them, comes from the server.
+  const model = choice("Car charger model"), about = h("p.note");
+  const address = field("Address"), username = field("User name"), serial = field("Serial number");
+  const password = field("Password", { secret: true, remove: () => carForm.send({ password: "" }) });
+  const login = { address, username, password, serial };
   const perKwh = field("Miles per kWh", { hint: "Optional, such as 2.5, 3.5" });
   const perKwhNote = h("p.note", { id: "per-kwh-note" }, "For rough miles added and cost per mile. Enter one number, or a low and a high if different cars charge here. Blank hides both.");
   perKwh.input.setAttribute("aria-describedby", "per-kwh-note");
-  const carFields = { address, username, password, miles_per_kwh: perKwh };
+  const carFields = { ...login, miles_per_kwh: perKwh };
+  const chosen = () => saved.ev.models.find((m) => m.id === model.input.value);
   const carValues = (more) => {
-    const values = {};
+    const values = isLocked("ev", "model") ? {} : { model: chosen().id };
     for (const [name, box] of Object.entries(carFields)) {
+      if (login[name] && !chosen().boxes[name]) continue;
       if (!isLocked("ev", name) && (name !== "password" || box.input.value)) values[name] = box.input.value;
     }
     return { ...values, ...more };
   };
-  const carOn = toggleRow("OpenEVSE car charger", (on) => carForm.send(carValues({ enabled: on })));
+  // Another model starts empty: what was typed or saved belongs to the last one.
+  function showModel() {
+    const m = chosen(), same = m.id === saved.ev.model;
+    for (const [name, box] of Object.entries(login)) {
+      const want = m.boxes[name];
+      box.el.hidden = !want;
+      if (!want) continue;
+      box.ask(want.label, want.hint);
+      box.set(same && name !== "password" ? saved.ev[name] : "", isLocked("ev", name), same && saved.ev.has_password);
+    }
+    fill(about, !m.tested && h("strong", null, "Untested. "),
+      !m.tested && `${m.untested} Please report how it goes. `, m.note);
+    orders.hidden = !m.controls.length;
+    watching.hidden = !orders.hidden;
+    fill(controlNote, m.controls.includes("current") ? "Lets anyone on your network pause the car, lower its current and set a limit here."
+      : "Lets anyone on your network pause and resume the car here.",
+      !m.tested && h("strong", null, " Not tried on a real one yet."),
+      !m.tested && " After a pause, check that charging really stopped, and that it starts again. The dashboard tries to end a pause once the car is unplugged, but only while it is running.");
+  }
+  model.input.addEventListener("change", () => showModel());
+  const carOn = toggleRow("Car charger support", (on) => carForm.send(carValues({ enabled: on })));
   const control = toggleRow("Control buttons", (on) => carForm.send(carValues({ allow_control: on })));
   const pause = toggleRow("Pause charging when on battery", (on) => carForm.send({ on }, "ev/pause-on-battery"));
-  const pauseNote = h("p.note");
+  const pauseNote = h("p.note"), controlNote = h("p.note");
+  const orders = h("div.form", null, control.el, controlNote, pause.el, pauseNote);
+  const watching = h("p.note", null, "The dashboard only watches this model. It cannot pause the car, by hand or in an outage.");
   fill(carForm.el, h("h2", null, "Car charger"), carOn.el,
     h("p.note", null, "Adds the EV page and shows the car apart from the house everywhere."),
-    address.el, username.el, password.el, perKwh.el, perKwhNote, h("div.saving", null, carForm.save, carForm.message),
-    control.el, h("p.note", null, "Lets anyone on your network pause the car, lower its current and set a limit here."),
-    pause.el, pauseNote);
+    model.el, about, address.el, username.el, password.el, serial.el, perKwh.el, perKwhNote,
+    h("div.saving", null, carForm.save, carForm.message), orders, watching);
 
   // IFTTT
   const newsForm = settingsForm(ctx, "settings/ifttt", () => newsValues(), load);
@@ -891,8 +930,12 @@ function settingsTab(ctx) {
     drawPace();
     if (!saved) return;
     const e = saved.ev, n = saved.ifttt;
+    model.offer(e.models.map((m) => [m.id, m.tested ? m.name : `${m.name} (untested)`]));
+    model.input.disabled = isLocked("ev", "model");
     if (!carForm.dirty) {
-      for (const [name, box] of Object.entries(carFields)) box.set(name === "password" ? "" : e[name], isLocked("ev", name), e.has_password);
+      model.input.value = e.model;
+      showModel();
+      perKwh.set(e.miles_per_kwh, isLocked("ev", "miles_per_kwh"));
     }
     carOn.set(e.enabled, isLocked("ev", "enabled"));
     control.set(e.allow_control, isLocked("ev", "allow_control"));

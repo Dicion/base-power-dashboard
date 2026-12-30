@@ -20,7 +20,7 @@ Base cloud -> providers/base.py -> collector.py -> database.py -> reports.py -> 
 | `reports.py` | Every number the pages show |
 | `battery.py` | Battery size and charge estimate |
 | `pace.py` | How often to ask Base, and how long to wait after a failure |
-| `openevse.py` | The car charger: reading, controlling, and a pretend one for the demo |
+| `chargers/` | One file per charger model, a pretend one for the demo, and `base.py`, what they share. [Adding one](CHARGERS.md#adding-a-model) |
 | `ev.py` | Car readings, energy per hour, charges and charger events |
 | `ev_guard.py` | Pauses the car while the house is on battery |
 | `ifttt.py` | Tells IFTTT when the house goes on battery and back |
@@ -34,7 +34,7 @@ Base cloud -> providers/base.py -> collector.py -> database.py -> reports.py -> 
 | live | 60 s while someone is watching or the grid is down, else 240 s | Power, backup time, state, grid voltage |
 | usage | 15 min | Hourly energy and cost, quarter-hour power, grid support |
 | details | 6 h | Daily totals for a month, bill, plan, hardware, Wi-Fi |
-| charger | 20 s | Power, energy, temperature, state |
+| charger | 20 to 90 s, by model | Power, energy, temperature, state |
 
 On first run that gives 24 hours of power and about a month of daily totals.
 Voltage, battery power and outages are known only from the first run onward.
@@ -87,6 +87,10 @@ charge estimate is never stored, so correcting the battery size corrects history
 
 ## Rules worth keeping
 
+- A pause made from here must not outlast the car. Where the charger does not see to that,
+  `ev_guard.py` remembers the pause and ends it, also after a restart.
+- Charger states are stored as OpenEVSE's numbers, whatever the model. Each file in
+  `chargers/` turns its own into those.
 - The container must work with nothing but two empty folders. It makes its own config,
   and stops with a plain message if it cannot write. Scripts are only a convenience.
 - Settings changed on the page take effect without a restart. The charger, its history and
@@ -105,7 +109,7 @@ charge estimate is never stored, so correcting the battery size corrects history
 - The two meters disagree a little (OpenEVSE assumes 240 V unless told), so the
   car's share is capped at the total, and small errors land in "House".
 - Car energy comes from the charger's lifetime counter, so a missed poll loses
-  nothing. After a long gap it is spread evenly over the hours missed.
+  nothing. A model without one is counted from the energy of each charge. After a long gap it is spread evenly over the hours missed.
 - A charge lasts from plugging in to unplugging, however often it pauses or the
   charger loses power in between.
 - If the dashboard itself was off for 15 minutes or more, that is logged,

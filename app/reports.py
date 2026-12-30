@@ -8,10 +8,11 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .battery import RESERVE_PERCENT, capacity_kwh, estimate_soc
+from .chargers import MODELS, can_control
+from .chargers.base import FAULTS
 from .config import Config
 from .database import Database
 from .ev import EVLog
-from .openevse import FAULTS
 
 RANGES = {
     "6h": (6 * 3600, 60),
@@ -315,7 +316,10 @@ class Reports:
             "amps": row.get("amps"),
             "temp_c": row.get("temp_c"),
             "session": self._with_cost([session])[0] if session else None,
-            "control": self.config.ev_control,
+            "model": MODELS[self.config.ev_model].name,
+            "cloud": bool(MODELS[self.config.ev_model].cloud),
+            "control": can_control(self.config),
+            "actions": sorted(MODELS[self.config.ev_model].controls),
             "address": self.config.ev_address,
             "miles_per_kwh": self.config.ev_miles_per_kwh,
             **{k: held.get(k) for k in ("fault", "max_amps", "paused", "override_amps", "limit_kwh")},

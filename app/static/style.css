@@ -318,7 +318,7 @@ a.flow:active { background: #26603a; }
 .form h2 + .setting { margin-top: 0; }
 .field { display: grid; grid-template-columns: 8rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; margin-top: 0.35rem; }
 .field label { color: var(--muted); }
-.field input {
+.field input, .field select {
   font: inherit;
   color: inherit;
   width: 100%;
@@ -328,9 +328,10 @@ a.flow:active { background: #26603a; }
   border-radius: 8px;
   background: var(--paper);
 }
-.field:not(:has(button:not([hidden]))) input { grid-column: 2 / -1; }
+.field:not(:has(button:not([hidden]))) :is(input, select) { grid-column: 2 / -1; }
 .field input::placeholder { color: var(--muted); opacity: 1; }
-.field input:disabled { opacity: 0.6; }
+.field :is(input, select):disabled { opacity: 0.6; }
+.field select { cursor: pointer; }
 .saving { display: flex; align-items: center; gap: 0.8rem; min-height: 2.7rem; margin-top: 0.5rem; }
 .save { background: var(--green); color: var(--panel); }
 .save:not(:disabled):hover { background: var(--green); filter: brightness(1.1); }
@@ -450,7 +451,7 @@ tr.total td { font-weight: 650; border-bottom: 0; }
   th, td { height: auto; padding: 0.55rem 0.6rem 0.55rem 0; vertical-align: top; font-size: 0.93rem; }
   .segments { flex-wrap: wrap; }
   /* Below 16px, a phone zooms the page in when a box is tapped. */
-  .field input { font-size: max(16px, 1rem); }
+  .field :is(input, select) { font-size: max(16px, 1rem); }
   td.wide, td:nth-child(2):not(.num) { white-space: normal; max-width: none; }
   td.wide { width: auto; }
   td:has(.dot) { min-width: 10rem; }

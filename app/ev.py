@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .chargers.base import CHARGING, ChargerReading
 from .database import Database
-from .openevse import CHARGING, ChargerReading
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ev_readings (
@@ -66,8 +66,13 @@ class EVLog:
         # charger loses power, because it saves only every 5 minutes, but then the
         # lifetime counter falls with it.
         reloaded = bool(last) and None not in (r.total_kwh, last["total_kwh"]) and r.total_kwh < last["total_kwh"]
-        same_car = was_connected and (reloaded or r.session_kwh >= (last["session_kwh"] or 0) - 0.5)
         session = self.current_session()
+        # Some chargers also show the previous charge until the next one starts. Others may
+        # start counting again after a pause, and nothing but the count says which it was.
+        unused = bool(session) and session["kwh"] < 0.05
+        same_car = was_connected and (
+            reloaded or unused or (r.total_kwh is None and step <= MAX_STEP)
+            or r.session_kwh >= (last["session_kwh"] or 0) - 0.5)
 
         if was_connected and session and not (r.connected and same_car):
             self._finish(session, last["ts"] if step > MAX_STEP else r.ts, used if not r.connected else 0)
@@ -86,15 +91,13 @@ class EVLog:
             kwh, seconds, began = r.session_kwh, r.session_seconds, r.ts
             if not last:
                 began -= min(seconds, 86400 * 3)
-            elif r.total_kwh is not None:
+            else:
                 kwh, seconds = min(kwh, used), min(seconds, step) if used else 0
             self._insert(began, None, kwh, seconds, r.kw, "live")
             self.event(r.ts, "plugged_in")
             was_charging = False
         elif r.connected and session:
             # Added up here rather than copied, as the charger's own count can go back.
-            if r.total_kwh is None:
-                used = max(0.0, r.session_kwh - session["kwh"])
             if step <= MAX_STEP:
                 charged = step if was_charging else 0
             else:
@@ -115,12 +118,20 @@ class EVLog:
         if session:
             self._finish(session, last.get("ts") or session["started_at"], 0)
         if last:
-            self.db._write("UPDATE ev_readings SET total_kwh=NULL, connected=0 WHERE ts=?", [(last["ts"],)])
+            self.db._write("UPDATE ev_readings SET total_kwh=NULL, session_kwh=NULL, connected=0 WHERE ts=?", [(last["ts"],)])
 
     def _energy_since(self, last: dict[str, Any], r: ChargerReading) -> float:
-        if not last or r.total_kwh is None or last["total_kwh"] is None:
+        if not last:
             return 0.0
-        used = r.total_kwh - last["total_kwh"]
+        if r.total_kwh is not None and last["total_kwh"] is not None:
+            used = r.total_kwh - last["total_kwh"]
+        elif r.total_kwh is None and last["total_kwh"] is None and last["session_kwh"] is not None:
+            # No lifetime counter, so go by this charge's. One that fell has started again.
+            used = r.session_kwh - last["session_kwh"]
+            if used < 0:
+                used = r.session_kwh
+        else:
+            return 0.0
         hours = (r.ts - last["ts"]) / 3600
         # A counter reset or import is not energy. 25 kW is beyond any home charger.
         return used if 0 < used <= max(0.05, hours * 25) else 0.0

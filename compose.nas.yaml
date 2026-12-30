@@ -17,11 +17,12 @@ services:
       # The car charger and IFTTT are easier to set up on the dashboard: System, then
       # Settings.
       SITE_NAME: ""
-      # An OpenEVSE car charger. Off unless this is "true" and it has an address.
-      OPENEVSE_ENABLED: ""
-      OPENEVSE_ADDRESS: ""
+      # An OpenEVSE car charger. Off unless this is "true" and it has an address. Other
+      # models: add CHARGER_MODEL, and see docs/CHARGERS.md
+      CHARGER_ENABLED: ""
+      CHARGER_ADDRESS: ""
       # "true" adds buttons to pause the car and change its current.
-      OPENEVSE_ALLOW_CONTROL: ""
+      CHARGER_ALLOW_CONTROL: ""
     volumes:
       # Settings and history. Change the part before each colon if your Docker app
       # wants full paths, for example /volume1/docker/base-power/config

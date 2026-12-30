@@ -2,8 +2,9 @@
 
 A local web dashboard for a [Base Power](https://www.basepowercompany.com/) home
 battery. It runs in one small container, keeps its own history, and works on a
-wall tablet, a phone or a desktop. Home Assistant is not needed. If you have an
-[OpenEVSE](https://www.openevse.com/) car charger it can show the car's share too.
+wall tablet, a phone or a desktop. Home Assistant is not needed.
+
+It can show what your [car charger](#car-chargers) uses, apart from the house.
 
 It can also tell [IFTTT](docs/CONFIGURATION.md#ifttt) when the house goes on battery and when
 the grid is back, to send you a message, switch things off, or anything else IFTTT can do.
@@ -86,6 +87,24 @@ It goes easy on Base: once a minute while someone is looking, every four minutes
 Both can be changed on the Settings page. For a screen that is always on, turn on
 [slow mode](docs/CONFIGURATION.md#polling-rate) there.
 
+## Car chargers
+
+Optional. Choose yours from a list on the Settings page.
+
+| Charger | Works? | It can |
+|---|---|---|
+| [OpenEVSE](https://www.openevse.com/) | Yes, tested | Show, pause, lower the current, set a limit |
+| Wallbox Pulsar Plus, Pulsar Pro and others | Connects to real ones. A charge has not been seen yet | Show, and pause (untested) |
+| Tesla Wall Connector, Gen 3 | Untested | Show |
+| Grizzl-E Connect and Ultimate | Untested | Show, and pause |
+| Emporia | Untested | Show, and pause |
+
+Any that can pause can also do it by itself in an outage, to save the battery.
+
+Have one of the last four? Please try it and
+[say how it went](https://github.com/Dicion/base-power-dashboard/issues).
+[More about chargers](docs/CHARGERS.md), including ones that cannot be added.
+
 ## Moving or sharing it
 
 Everything lives in this folder. To move it, stop it, copy the folder, and start it in
@@ -99,6 +118,7 @@ To give it to someone, share the git repository, or copy the folder **without
 - [Installing](docs/INSTALL.md): Windows, Linux, Mac, NAS
 - [Updating](docs/UPDATING.md): getting a new version, on each kind of device
 - [Configuration](docs/CONFIGURATION.md): settings, car charger, IFTTT, login, logo
+- [Car chargers](docs/CHARGERS.md): which work, and adding another
 - [Proxmox](docs/PROXMOX.md): running it full time in a VM
 - [Wall tablet](docs/TABLET.md): kiosk setup, Samsung settings, mounting
 - [Operations](docs/OPERATIONS.md): backup, when something is wrong

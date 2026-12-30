@@ -10,7 +10,8 @@ from app.config import Config
 from app.database import Database
 from app.ev import EVLog
 from app.models import Usage
-from app.openevse import CHARGING, CONNECTED, NOT_CONNECTED, ChargerReading, ControlError, OpenEVSE, parse_status
+from app.chargers.base import CHARGING, CONNECTED, NOT_CONNECTED, ChargerReading, ControlError, Login
+from app.chargers.openevse import OpenEVSE, parse_status
 from app.reports import Reports
 
 
@@ -45,7 +46,7 @@ class FakeCharger:
 
 def order(fake, *orders):
     async def run():
-        charger = OpenEVSE("192.0.2.1", transport=httpx.MockTransport(fake))
+        charger = OpenEVSE(Login("192.0.2.1"), transport=httpx.MockTransport(fake))
         try:
             for action, value in orders:
                 await charger.control(action, value)
@@ -82,7 +83,7 @@ def test_settings_read_while_the_charger_starts_are_not_kept():
         return httpx.Response(200, json={"state": 2, "vehicle": 1})
 
     async def run():
-        charger = OpenEVSE("192.0.2.1", transport=httpx.MockTransport(answer))
+        charger = OpenEVSE(Login("192.0.2.1"), transport=httpx.MockTransport(answer))
         try:
             return [(await charger.fetch()).max_amps for _ in range(2)]
         finally:

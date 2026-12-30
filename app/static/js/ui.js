@@ -138,6 +138,7 @@ const EV_EVENTS = {
   control_clear_limit: ["Limit removed from here"],
   auto_pause: ["Paused: house on battery", () => "Saving the battery for the house."],
   auto_resume: ["Resumed: grid is back"],
+  auto_release: ["Pause ended: car unplugged", () => "Ready for the next car."],
   auto_pause_failed: ["Could not pause the car", () => "Still trying."],
   auto_resume_failed: ["Could not resume the car", () => "Still trying."],
 };

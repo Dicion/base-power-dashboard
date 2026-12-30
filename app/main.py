@@ -17,14 +17,15 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__
+from .chargers import MockCharger, can_control, make_charger
+from .chargers.base import ChargerError, ControlError
 from .collector import Collector, describe
 from .config import Config
 from .config_writer import write_values
 from .database import Database
 from .ev import EVLog
-from .ev_guard import Guard
+from .ev_guard import Guard, may_have_worked
 from .ifttt import Notifier, SendError
-from .openevse import ControlError, MockCharger, OpenEVSE
 from .pace import FASTEST, SLOWEST
 from .providers import BasePowerProvider, MockProvider
 from .reports import FIELDS, RANGES, Reports
@@ -85,14 +86,12 @@ def make_app(config: Config) -> FastAPI:
 
     db = Database(db_path)
     if config.ev_enabled and charger is None:
-        if not config.ev_address:
-            raise ValueError("OpenEVSE is turned on but has no address. Set address under [openevse], or OPENEVSE_ADDRESS.")
-        charger = OpenEVSE(config.ev_address, config.ev_username, config.ev_password)
+        charger = make_charger(config)
     # These five are replaced, never changed in place, when the settings change. A
     # request that is under way keeps the ones it started with.
     ev = EVLog(db) if charger else None
     reports = Reports(db, config, ev)
-    guard = Guard(db, ev, charger, config.ev_pause_on_battery) if ev and config.ev_control else None
+    guard = Guard(db, ev, charger, config.ev_pause_on_battery) if ev and can_control(config) else None
     notifier = Notifier(db, lambda: reports.live(), config.ifttt_enabled, config.ifttt_key)
     collector = Collector(provider, db, config, charger, ev, guard, notifier)
     car_lock = asyncio.Lock()
@@ -191,11 +190,14 @@ def make_app(config: Config) -> FastAPI:
                 await charger.control(order.action, order.value)
             except ControlError as exc:
                 raise HTTPException(422, str(exc)) from exc
-            except httpx.HTTPError as exc:
-                raise HTTPException(502, describe(exc, "The charger")) from exc
+            except (httpx.HTTPError, ChargerError) as exc:
+                if may_have_worked(exc):
+                    guard.person_chose(order.action)
+                raise HTTPException(502, describe(exc, charger.cloud or "The charger")) from None
             guard.person_chose(order.action)
             ev.event(int(time.time()), f"control_{order.action}",
                      None if order.value is None else f"{order.value:g}")
+            await asyncio.sleep(charger.settles)
             await collector.poll("charger")
             return {"ev": reports.ev_now(int(time.time()))}
 
@@ -204,7 +206,7 @@ def make_app(config: Config) -> FastAPI:
         nonlocal config
         async with car_lock:
             _may_control(x_dashboard)
-            _save({("openevse", "pause_on_battery"): switch.on})
+            _save({("charger", "pause_on_battery"): switch.on})
             config = replace(config, ev_pause_on_battery=switch.on)
             guard.enabled = switch.on
             guard.wake.set()
@@ -228,18 +230,20 @@ def make_app(config: Config) -> FastAPI:
             config = replace(config, **{CAR[name][0]: value for name, value in new.items()})
             same = before.ev_enabled and config.ev_enabled and all(
                 getattr(before, name) == getattr(config, name)
-                for name in ("ev_address", "ev_username", "ev_password")
+                for name in ("ev_model", "ev_address", "ev_username", "ev_password", "ev_serial")
             )
-            if guard and not (config.ev_enabled and config.ev_control and config.ev_address == before.ev_address):
+            if guard and not (config.ev_enabled and can_control(config) and all(
+                getattr(before, name) == getattr(config, name) for name in ("ev_model", "ev_address", "ev_serial")
+            )):
                 await guard.let_go()
             if not same:
                 charger = None
                 if config.ev_enabled and config.provider == "mock":
                     charger = old or MockCharger()
                 elif config.ev_enabled:
-                    charger = OpenEVSE(config.ev_address, config.ev_username, config.ev_password)
+                    charger = make_charger(config)
             ev = (ev or EVLog(db)) if charger else None
-            guard = Guard(db, ev, charger, config.ev_pause_on_battery) if ev and config.ev_control else None
+            guard = Guard(db, ev, charger, config.ev_pause_on_battery) if ev and can_control(config) else None
             reports = Reports(db, config, ev)
             await collector.set_car(charger, ev, guard)
             if old and old is not charger:
@@ -303,8 +307,8 @@ def make_app(config: Config) -> FastAPI:
 
     def _may_control(x_dashboard: str | None) -> None:
         _need_ev()
-        if not config.ev_control:
-            raise HTTPException(403, "Charger control is turned off in the settings")
+        if not can_control(config):
+            raise HTTPException(403, "Charger control is turned off in the settings, or this model has none")
         _from_dashboard(x_dashboard)
 
     def _from_dashboard(x_dashboard: str | None) -> None:

@@ -34,13 +34,18 @@ that is blank or missing is ignored. The container's log lists the ones in use.
 | `HISTORY_RETENTION_DAYS` | `history_retention_days` | `365` |
 | `VOLTAGE_LOW`, `VOLTAGE_HIGH` | `voltage_low`, `voltage_high` | `228` |
 | `BATTERY_CAPACITY_KWH` | `capacity_kwh` | `39.2` |
-| `OPENEVSE_ENABLED` | `enabled` under `[openevse]` | `true` |
-| `OPENEVSE_ADDRESS` | `address` | `192.168.1.50` |
-| `OPENEVSE_USERNAME`, `OPENEVSE_PASSWORD` | `username`, `password` | |
-| `OPENEVSE_ALLOW_CONTROL` | `allow_control` | `true` |
-| `OPENEVSE_MILES_PER_KWH` | `miles_per_kwh` | `2.5, 3.5` |
+| `CHARGER_ENABLED` | `enabled` under `[charger]` | `true` |
+| `CHARGER_MODEL` | `model` | `openevse` |
+| `CHARGER_ADDRESS` | `address` | `192.168.1.50` |
+| `CHARGER_USERNAME`, `CHARGER_PASSWORD` | `username`, `password` | |
+| `CHARGER_SERIAL` | `serial` | |
+| `CHARGER_ALLOW_CONTROL` | `allow_control` | `true` |
+| `CHARGER_MILES_PER_KWH` | `miles_per_kwh` | `2.5, 3.5` |
 | `IFTTT_ENABLED` | `enabled` under `[ifttt]` | `true` |
 | `IFTTT_KEY` | `key` under `[ifttt]` | |
+
+The names before version 0.8.0 still work: `OPENEVSE_ENABLED`, `OPENEVSE_ADDRESS`,
+`OPENEVSE_USERNAME`, `OPENEVSE_PASSWORD`, `OPENEVSE_ALLOW_CONTROL` and `OPENEVSE_MILES_PER_KWH`.
 
 Two things are set elsewhere. Sign in with `python -m app.login` in the container's
 terminal, because Base replaces the login from time to time and the dashboard has to save
@@ -101,15 +106,21 @@ right. Without one, the word "Base" is shown.
 
 ## Car charger
 
-For an OpenEVSE charger on your network, open System, then Settings. Enter its address and
-turn on **OpenEVSE car charger**. In the file, the same settings are under `[openevse]`:
+Open System, then Settings. Choose your **Car charger model**, fill in what it asks for, and
+turn on **Car charger support**. OpenEVSE is tested. Tesla, Grizzl-E, Emporia and Wallbox are
+not, or not fully: see [CHARGERS.md](CHARGERS.md).
+
+In the file, the same settings are under `[charger]`. An `[openevse]` part from before version
+0.8.0 still works; what is under `[charger]` wins over it.
 
 | Key | What it does |
 |---|---|
 | `enabled` | `true` turns on the EV page and the EV color in every graph. `false` hides all of it |
-| `address` | The charger's IP address. Reserve it in your router |
-| `username`, `password` | Only if you set a password on the charger's own page |
-| `allow_control` | `true` adds pause, resume, current and energy limit buttons |
+| `model` | `openevse`, `tesla`, `grizzl-e`, `emporia` or `wallbox` |
+| `address` | The charger's IP address, for those on your network. Reserve it in your router |
+| `username`, `password` | The charger's own, if it has one. For Emporia and Wallbox, your account's email and password |
+| `serial` | For Emporia and Wallbox, only if your account has several chargers |
+| `allow_control` | `true` adds pause and resume buttons, and on OpenEVSE also current and energy limit. Not for Tesla |
 | `pause_on_battery` | `true` pauses the car during an outage. Needs `allow_control` |
 | `miles_per_kwh` | Optional, for rough miles added and cost per mile. One number, or a low and a high when different cars charge there, such as `2.5, 3.5` on the page or `[2.5, 3.5]` in the file. Blank hides both |
 
@@ -126,9 +137,11 @@ docker exec base-power-dashboard python -m app.ev_add 2026-11-07T22:00 2026-11-0
 
 ### Pausing the car during an outage
 
-Turn it on under System, then Settings. It needs the control buttons on too. The car is
-then paused when Base reports the house has gone
-to battery, and resumed once the grid has been back for 2 minutes.
+Turn it on under System, then Settings. It needs the control buttons on too, and works with
+every model but Tesla. **Only OpenEVSE is tested**, so with another, try the pause button first.
+
+The car is paused when Base reports the house has gone to battery, and resumed once the grid
+has been back for 2 minutes.
 
 - It takes up to about the polling rate to notice: 240 seconds normally, 60 with a page
   open. A car charging at 6 kW uses about 0.4 kWh in 240 seconds.
@@ -138,7 +151,8 @@ to battery, and resumed once the grid has been back for 2 minutes.
   comes from Base's cloud. If the internet goes down with the grid, it cannot act.
   If the internet goes down later, the car stays as it was.
 - If the dashboard is off when the grid returns, the car stays paused until the
-  dashboard is back, you resume it, or it is unplugged.
+  dashboard is back, you resume it, or it is unplugged. On models other than OpenEVSE,
+  unplugging [may not end it](CHARGERS.md#good-to-know).
 
 ## IFTTT
 
