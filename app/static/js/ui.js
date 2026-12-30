@@ -163,9 +163,12 @@ export function logEntries(incidents, switches, now, ev = []) {
 
 export function batteryDoing(live) {
   if (!live || missing(live.battery_kw)) return "No reading";
-  if (live.state !== "onGrid" && live.state !== "telemetryUnavailable") return "Powering the house";
-  if (live.battery_kw >= 0.1) return "Supporting the grid";
+  // Base's state first: while shut down, the power reading alone looks like idling.
+  if (live.state.startsWith("offGridOvercurrent")) return "Overloaded";
+  if (live.state === "offGridNoHomePower") return "Not powering the house";
   if (live.battery_kw <= -0.1) return "Charging";
+  if (live.state === "offGridOutage") return live.battery_kw >= 0.05 ? "Powering the house" : "Standing by";
+  if (live.battery_kw >= 0.1) return live.state === "onGrid" ? "Supporting the grid" : "Supplying power";
   return live.soc >= 97 ? "Full and ready" : "Ready";
 }
 
