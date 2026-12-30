@@ -49,8 +49,8 @@ allow_control = false
 # house, and lets it go again once the grid is back. Needs allow_control = true.
 # The switch on the System page changes this line.
 pause_on_battery = false
-# Optional, for rough miles added. One number, or the lowest and highest if
-# different cars use it, such as [2.5, 3.5]. Empty hides miles.
+# Optional, for rough miles added and cost per mile. One number, or the lowest and highest if
+# different cars use it, such as [2.5, 3.5]. Empty hides both.
 miles_per_kwh = []
 
 [ifttt]

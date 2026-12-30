@@ -800,6 +800,8 @@ function settingsTab(ctx) {
   const username = field("User name", { hint: "Only if it has one" });
   const password = field("Password", { hint: "Only if it has one", secret: true, remove: () => carForm.send({ password: "" }) });
   const perKwh = field("Miles per kWh", { hint: "Optional, such as 2.5, 3.5" });
+  const perKwhNote = h("p.note", { id: "per-kwh-note" }, "For rough miles added and cost per mile. Enter one number, or a low and a high if different cars charge here. Blank hides both.");
+  perKwh.input.setAttribute("aria-describedby", "per-kwh-note");
   const carFields = { address, username, password, miles_per_kwh: perKwh };
   const carValues = (more) => {
     const values = {};
@@ -814,7 +816,7 @@ function settingsTab(ctx) {
   const pauseNote = h("p.note");
   fill(carForm.el, h("h2", null, "Car charger"), carOn.el,
     h("p.note", null, "Adds the EV page and shows the car apart from the house everywhere."),
-    address.el, username.el, password.el, perKwh.el, h("div.saving", null, carForm.save, carForm.message),
+    address.el, username.el, password.el, perKwh.el, perKwhNote, h("div.saving", null, carForm.save, carForm.message),
     control.el, h("p.note", null, "Lets anyone on your network pause the car, lower its current and set a limit here."),
     pause.el, pauseNote);
 

@@ -111,7 +111,7 @@ turn on **OpenEVSE car charger**. In the file, the same settings are under `[ope
 | `username`, `password` | Only if you set a password on the charger's own page |
 | `allow_control` | `true` adds pause, resume, current and energy limit buttons |
 | `pause_on_battery` | `true` pauses the car during an outage. Needs `allow_control` |
-| `miles_per_kwh` | Optional. One number, or a low and a high when different cars use it |
+| `miles_per_kwh` | Optional, for rough miles added and cost per mile. One number, or a low and a high when different cars charge there, such as `2.5, 3.5` on the page or `[2.5, 3.5]` in the file. Blank hides both |
 
 From then on "House" means everything except the car, and the two add up to what
 Base reports. The car's cost uses Base's price for the hours it charged in.

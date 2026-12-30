@@ -89,10 +89,10 @@ affected by this.
    [versions page](https://github.com/Dicion/base-power-dashboard/pkgs/container/base-power-dashboard).
 2. In your Docker app, open the project and edit its YAML. This is the text you pasted in
    when you installed it.
-3. Change the end of the `image` line to that number. For version 0.7.1:
+3. Change the end of the `image` line to that number. For version 0.7.2:
 
    ```yaml
-       image: ghcr.io/dicion/base-power-dashboard:0.7.1
+       image: ghcr.io/dicion/base-power-dashboard:0.7.2
    ```
 
    Change nothing else.
