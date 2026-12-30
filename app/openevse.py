@@ -48,6 +48,8 @@ class ChargerReading:
     session_kwh: float = 0.0
     session_seconds: int = 0
     total_kwh: float | None = None
+    # Which charger this is, to notice when it is a different one.
+    device: str | None = field(default=None, compare=False)
     # What the controls show. Not history, so not stored per reading.
     max_amps: int | None = field(default=None, compare=False)
     paused: bool = field(default=False, compare=False)
@@ -67,6 +69,10 @@ class ChargerReading:
     @property
     def fault(self) -> str | None:
         return FAULTS.get(self.state)
+
+
+class NotACharger(Exception):
+    """Something answered, but not an OpenEVSE."""
 
 
 class ControlError(ValueError):
@@ -93,6 +99,7 @@ def parse_status(data: dict[str, Any], now: int | None = None) -> ChargerReading
         session_kwh=(number(data.get("session_energy")) or 0.0) / 1000,
         session_seconds=int(number(data.get("session_elapsed")) or 0),
         total_kwh=number(data.get("total_energy")),
+        device=str(data.get("macaddress") or "") or None,
         info={
             "wifi_dbm": number(data.get("srssi")),
             "uptime": number(data.get("uptime")),
@@ -149,6 +156,8 @@ class OpenEVSE:
 
     async def fetch(self) -> ChargerReading:
         status = await self._request("GET", "/status")
+        if "state" not in status:
+            raise NotACharger
         reading = parse_status(status)
         if reading.starting:
             return reading

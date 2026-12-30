@@ -7,7 +7,7 @@ make the side panels on the EV and System pages scroll.
 Left alone on another page, the dashboard returns to the overview after three
 minutes. `idle_return_seconds` in the config changes that.
 
-**Turn on slow mode** on the tablet: System page, under Polling rate. A screen that is
+**Turn on slow mode** on the tablet: System, then Settings, under Polling rate. A screen that is
 always on otherwise looks like someone is always watching, and the dashboard asks Base
 for news four times as often, day and night. The numbers are then up to 4 minutes old
 instead of 1. If the tablet turns its screen off until someone walks up, you may not need
@@ -38,7 +38,7 @@ Never, and use Guided Access to keep it on that page.
 - Read it from where you will stand. The large numbers carry across a room; the small
   labels are for up close.
 - Its Wi-Fi access point needs backed-up power to keep working in an outage.
-- The dashboard has no login. If `allow_control` is on, anyone at the tablet can
+- The dashboard has no login. If control buttons are on, anyone at the tablet can
   operate the car charger.
 - An OLED screen can keep a faint image of a picture shown for months. Dim it at night,
   or choose an LCD tablet.

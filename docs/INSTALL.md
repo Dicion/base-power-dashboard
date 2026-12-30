@@ -325,16 +325,18 @@ and use the switch under Polling rate. It asks Base for news less often.
 
 ### Change a setting
 
-Settings are in `config/config.toml`, in the dashboard's folder. It appears after the
+The common ones are on the dashboard itself: open **System**, then **Settings**. They take
+effect at once, on every kind of device. For an **OpenEVSE car charger**, enter its
+address there and turn it on. It is off until you do.
+
+The rest are in `config/config.toml`, in the dashboard's folder. It appears after the
 first start. Open it with Notepad, TextEdit or any plain text editor, change what you
 want, save, and start the dashboard again (or restart the container). Each setting is
 explained in the file, and in [CONFIGURATION.md](CONFIGURATION.md).
 
-For an **OpenEVSE car charger**, find `[openevse]`, set `enabled = true` and put in the
-charger's address. It is off until you do.
-
-**On a NAS you can do it in the Docker app instead**, without touching any file. Edit the
-project, fill in the lines under `environment`, and update or redeploy it. For a charger:
+**On a NAS you can set the rest in the Docker app instead**, without touching any file. Edit
+the project, fill in the lines under `environment`, and update or redeploy it. What you set
+there is locked on the Settings page. For example, for a charger:
 
 ```yaml
     environment:
@@ -344,7 +346,7 @@ project, fill in the lines under `environment`, and update or redeploy it. For a
 ```
 
 `OPENEVSE_ALLOW_CONTROL` adds buttons to pause the car and change its current. Leave it
-blank to only watch. With it on, the System page also has a switch that pauses the car
+blank to only watch. With it on, the Settings page also has a switch that pauses the car
 during an outage.
 
 With plain Docker, add them to the `docker run` line, such as `-e OPENEVSE_ENABLED=true`.

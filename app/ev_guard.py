@@ -9,12 +9,10 @@ from typing import Any
 
 from .database import Database
 from .ev import EVLog
-from .models import OUTAGE_STATES
 
 # Power often comes back and drops again. Wait for it to settle before resuming.
 SETTLE = 120
 # Older than this and a reading says nothing about now.
-GRID_FRESH = 660
 CAR_FRESH = 120
 
 
@@ -51,12 +49,7 @@ class Guard:
             self._set(held=False)
 
     def grid(self, now: int) -> str:
-        live = self.db.latest()
-        if not live or now - live["ts"] > GRID_FRESH:
-            return "unknown"
-        if live["state"] in OUTAGE_STATES:
-            return "down"
-        return "up" if live["state"] == "onGrid" else "unknown"
+        return self.db.grid_state(now)
 
     def decide(self, now: int) -> str | None:
         """What to do now: "pause", "resume" or nothing. Updates what is remembered."""
@@ -86,17 +79,34 @@ class Guard:
             return "pause"
         return None
 
+    async def let_go(self) -> None:
+        """End a pause of ours before the charger is out of our hands."""
+        if not self.held:
+            return
+        try:
+            await self.charger.control("resume")
+        except Exception as exc:
+            logging.warning("Could not resume the car before letting go: %s", type(exc).__name__)
+            return
+        self._set(held=False)
+        self.ev.event(int(time.time()), "auto_resume")
+
     async def step(self, now: int | None = None) -> bool:
         """Act if needed. True when the charger was changed."""
         now = now or int(time.time())
         action = self.decide(now)
         if not action:
             return False
+        if action == "pause":
+            # Noted first: if this is cut short, the pause must still be ended later.
+            self._set(held=True)
         try:
             await self.charger.control(action)
         except Exception as exc:
             # Tried again at the next reading; written down once per outage.
             logging.warning("Could not %s the car automatically: %s", action, type(exc).__name__)
+            if action == "pause":
+                self._set(held=False)
             if not self.state["failed"]:
                 self.ev.event(now, f"auto_{action}_failed")
                 self._set(failed=True)

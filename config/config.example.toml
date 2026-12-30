@@ -35,7 +35,7 @@ capacity_kwh = 0
 
 [openevse]
 # An OpenEVSE car charger on your network. With enabled = false nothing about a
-# car appears anywhere.
+# car appears anywhere. All of this can be set on the System page, under Settings.
 enabled = false
 # Its IP address, such as "192.168.1.50". Reserve it in your router so it does not change.
 address = ""
@@ -52,6 +52,13 @@ pause_on_battery = false
 # Optional, for rough miles added. One number, or the lowest and highest if
 # different cars use it, such as [2.5, 3.5]. Empty hides miles.
 miles_per_kwh = []
+
+[ifttt]
+# Tells IFTTT when the house goes on battery and when the grid is back, so it can set
+# off anything else. Also on the System page, under Settings.
+enabled = false
+# From IFTTT's Webhooks page. Anyone holding it can set off your Applets.
+key = ""
 
 [server]
 # With Docker, change the port with PORT in .env instead.

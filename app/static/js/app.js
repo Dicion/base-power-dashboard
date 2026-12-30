@@ -80,6 +80,7 @@ function route() {
       const answer = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(typeof answer.detail === "string" ? answer.detail : "That was not accepted");
       await refresh();
+      return answer;
     },
     // A page that is no longer showing must not hear about a late answer.
     get: (path) => { const mine = name; return get(path).then((d) => (mine === current ? d : new Promise(() => {}))); },

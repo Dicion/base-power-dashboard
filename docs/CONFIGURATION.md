@@ -1,11 +1,19 @@
 # Configuration
 
-All settings are in `config/config.toml`. The template,
-`config/config.example.toml`, explains each one. Start the dashboard again after a
-change: `scripts/start.sh`, `scripts\start.cmd` on Windows, or restart the container.
+The settings people change most are on the dashboard: open **System**, then **Settings**.
+The car charger, IFTTT, the polling rate and light or dark are all there, and take effect
+at once.
 
-The only setting outside that file is the port, because Docker needs it before
-the program starts: copy `.env.example` to `.env` and change `PORT`.
+Everything is also in `config/config.toml`, including the settings that are not on the
+page. The template, `config/config.example.toml`, explains each one. After changing the
+file yourself, start the dashboard again: `scripts/start.sh`, `scripts\start.cmd` on
+Windows, or restart the container.
+
+The page writes to the same file. Anything set in a compose file is shown on the page but
+locked, because the compose file would win.
+
+The only setting outside the file is the port, because Docker needs it before the program
+starts: copy `.env.example` to `.env` and change `PORT`.
 
 ## Settings without the file
 
@@ -31,6 +39,8 @@ that is blank or missing is ignored. The container's log lists the ones in use.
 | `OPENEVSE_USERNAME`, `OPENEVSE_PASSWORD` | `username`, `password` | |
 | `OPENEVSE_ALLOW_CONTROL` | `allow_control` | `true` |
 | `OPENEVSE_MILES_PER_KWH` | `miles_per_kwh` | `2.5, 3.5` |
+| `IFTTT_ENABLED` | `enabled` under `[ifttt]` | `true` |
+| `IFTTT_KEY` | `key` under `[ifttt]` | |
 
 Two things are set elsewhere. Sign in with `python -m app.login` in the container's
 terminal, because Base replaces the login from time to time and the dashboard has to save
@@ -39,7 +49,7 @@ the new one. Pausing the car during an outage is the switch on the System page.
 ## Polling rate
 
 How often the dashboard asks Base for news. The rate in use is always shown at the top
-right, and the System page changes both.
+right, and the Settings page changes both.
 
 | Rate | Used | Normally |
 |---|---|---|
@@ -47,18 +57,21 @@ right, and the System page changes both.
 | Background, `background_poll_seconds` | The rest of the time | 240 seconds |
 
 Both can be 30 to 600 seconds. Opening a page brings fresh numbers right away. If either
-is set in the compose file, change it there; the System page shows them but cannot
+is set in the compose file, change it there; the Settings page shows them but cannot
 change them.
 
-**Slow mode** is a switch on the System page for one device. That device then does not
+**Slow mode** is a switch on the Settings page for one device. That device then does not
 count as someone watching, so the background rate stays in use. Turn it on for a screen
 that is always on. The browser remembers it in a cookie, so clearing cookies turns it off.
 While another device is watching, or the grid is down, the active rate is used anyway.
 
 What a slower rate costs:
 
-- A switch to battery is noticed later, and so is anything it triggers, such as pausing
-  the car. The time in the log is off by as much.
+- **Automations wait for it.** The dashboard only learns about an outage when it next asks
+  Base, so pausing the car and telling IFTTT can take up to one full interval to start.
+  Lower the background rate if you want them sooner. Base can take a little longer to
+  report an outage itself, and that comes on top.
+- The time of a switch in the log is off by as much.
 - An outage shorter than the rate may not be logged as a switch to battery.
 - Above 240 seconds, a brief dip in voltage can be missed.
 - Energy and cost totals are not affected. Base adds those up itself.
@@ -88,7 +101,8 @@ right. Without one, the word "Base" is shown.
 
 ## Car charger
 
-For an OpenEVSE charger on your network, set these under `[openevse]`:
+For an OpenEVSE charger on your network, open System, then Settings. Enter its address and
+turn on **OpenEVSE car charger**. In the file, the same settings are under `[openevse]`:
 
 | Key | What it does |
 |---|---|
@@ -96,7 +110,7 @@ For an OpenEVSE charger on your network, set these under `[openevse]`:
 | `address` | The charger's IP address. Reserve it in your router |
 | `username`, `password` | Only if you set a password on the charger's own page |
 | `allow_control` | `true` adds pause, resume, current and energy limit buttons |
-| `pause_on_battery` | `true` pauses the car during an outage. The switch on the System page changes this line. Needs `allow_control` |
+| `pause_on_battery` | `true` pauses the car during an outage. Needs `allow_control` |
 | `miles_per_kwh` | Optional. One number, or a low and a high when different cars use it |
 
 From then on "House" means everything except the car, and the two add up to what
@@ -124,6 +138,37 @@ to battery, and resumed once the grid has been back for 2 minutes.
   If the internet goes down later, the car stays as it was.
 - If the dashboard is off when the grid returns, the car stays paused until the
   dashboard is back, you resume it, or it is unplugged.
+
+## IFTTT
+
+[IFTTT](https://ifttt.com) can turn things on or off, send messages and much more. The
+dashboard tells it when the house goes on battery and when the grid is back.
+
+1. On IFTTT, connect [Webhooks](https://ifttt.com/maker_webhooks), then open its
+   **Documentation**. Your key is at the top.
+2. On the dashboard, open System, then Settings. Paste the key under **IFTTT** and turn on
+   **Tell IFTTT**.
+3. On IFTTT, create an Applet. For **If This** choose Webhooks, **Receive a web request**,
+   and type one of these event names exactly. For **Then That** choose anything you like.
+
+   | Event name | Sent |
+   |---|---|
+   | `base_on_battery` | When Base reports that the grid is down |
+   | `base_on_grid` | When the grid has been back for 2 minutes |
+
+4. Press **Test on battery** or **Test on grid**. This runs your Applets for real.
+
+An Applet can use these: `Value1` is the charge in percent, `Value2` is the backup time
+left, such as `11 h 1 min`, and `Value3` is a ready-made sentence.
+
+- **It can take up to one polling interval**, 240 seconds normally. See
+  [Polling rate](#polling-rate).
+- **It needs your internet during the outage**, and so does whatever IFTTT controls.
+- If the grid comes and goes, you get one message each way, not many.
+- A message that does not get through is tried again, up to every 15 minutes, while it is
+  still true. The page shows the last one sent and why it failed.
+- IFTTT's free plan has a monthly limit on how often Applets run.
+- Turning it on during an outage sends `base_on_battery` straight away.
 
 ## Voltage band
 

@@ -47,6 +47,8 @@ ENVIRONMENT: dict[str, tuple[str, str, Callable[[str], Any]]] = {
     "OPENEVSE_PASSWORD": ("openevse", "password", str),
     "OPENEVSE_ALLOW_CONTROL": ("openevse", "allow_control", _yes_or_no),
     "OPENEVSE_MILES_PER_KWH": ("openevse", "miles_per_kwh", _numbers),
+    "IFTTT_ENABLED": ("ifttt", "enabled", _yes_or_no),
+    "IFTTT_KEY": ("ifttt", "key", str),
 }
 
 
@@ -116,6 +118,8 @@ class Config:
     ev_control: bool = False
     ev_pause_on_battery: bool = False
     ev_miles_per_kwh: tuple[float, ...] = ()
+    ifttt_enabled: bool = False
+    ifttt_key: str = ""
     # Names set outside the file, which a change to the file would not beat.
     from_environment: tuple[str, ...] = ()
     path: Path = Path("config/config.toml")
@@ -147,6 +151,7 @@ class Config:
         battery = values.get("battery", {})
         incidents = values.get("incidents", {})
         ev = values.get("openevse", {})
+        ifttt = values.get("ifttt", {})
         miles = ev.get("miles_per_kwh", [])
         return cls(
             host=str(server.get("host", cls.host)),
@@ -186,6 +191,8 @@ class Config:
             ev_miles_per_kwh=tuple(
                 sorted(float(m) for m in (miles if isinstance(miles, list) else [miles]) if m)
             ),
+            ifttt_enabled=bool(ifttt.get("enabled", cls.ifttt_enabled)),
+            ifttt_key=str(ifttt.get("key", "")),
             path=config_path.resolve(),
         )
 

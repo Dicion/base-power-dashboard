@@ -14,6 +14,8 @@ from .models import OUTAGE_STATES, Reading, Usage
 # readings is a hole, and nothing is assumed about what happened inside it.
 MAX_STEP = 660
 GAP_INCIDENT = 900
+# Older than this and a reading says nothing about now. Above the slowest polling rate.
+GRID_FRESH = 660
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS readings (
@@ -178,6 +180,15 @@ class Database:
 
     def latest(self) -> dict[str, Any]:
         return self.one("SELECT * FROM readings ORDER BY ts DESC LIMIT 1")
+
+    def grid_state(self, now: int) -> str:
+        """Up, down, or unknown when the last reading is too old or unclear."""
+        live = self.latest()
+        if not live or now - live["ts"] > GRID_FRESH:
+            return "unknown"
+        if live["state"] in OUTAGE_STATES:
+            return "down"
+        return "up" if live["state"] == "onGrid" else "unknown"
 
     def series(self, start: int, end: int, bucket: int) -> list[dict[str, Any]]:
         """Averages per bucket, with highs and lows kept where they matter.

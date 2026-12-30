@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import json
 import os
 import re
+import tomllib
 from contextlib import suppress
 from pathlib import Path
+from typing import Any
 
 
-def write_values(path: str | Path, updates: dict[tuple[str, str], str | bool | int]) -> None:
+def write_values(path: str | Path, updates: dict[tuple[str, str], Any]) -> None:
     config_path = Path(path)
     lines = config_path.read_text(encoding="utf-8-sig").splitlines()
     pending = dict(updates)
@@ -37,12 +40,19 @@ def write_values(path: str | Path, updates: dict[tuple[str, str], str | bool | i
             insert_at += 1
         output.insert(insert_at, f"{key} = {_toml(pending[(section, key)])}")
 
+    text = "\n".join(output) + "\n"
+    try:
+        tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        # A layout this simple editor does not follow, such as a list over many lines.
+        raise OSError("The config file is laid out in a way that cannot be changed here") from exc
+
     # Swap in a finished file, so a crash cannot leave a half-written login.
     # Keep the owner: in Docker this may run as root on the user's file.
     owner = config_path.stat()
     temporary = config_path.with_suffix(".tmp")
     temporary.touch(mode=0o600)
-    temporary.write_text("\n".join(output) + "\n", encoding="utf-8")
+    temporary.write_text(text, encoding="utf-8")
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         # Network shares and Windows folders have no owners to keep.
         with suppress(OSError):
@@ -50,11 +60,12 @@ def write_values(path: str | Path, updates: dict[tuple[str, str], str | bool | i
     os.replace(temporary, config_path)
 
 
-def _toml(value: str | bool | int) -> str:
+def _toml(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
-    if isinstance(value, int):
+    if isinstance(value, (int, float)):
         return str(value)
-    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{escaped}"'
-
+    if isinstance(value, (list, tuple)):
+        return "[" + ", ".join(_toml(v) for v in value) + "]"
+    # JSON escapes a string the way TOML wants, line breaks included.
+    return json.dumps(value, ensure_ascii=False)

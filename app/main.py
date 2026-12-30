@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import time
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, AsyncIterator, Literal
@@ -21,10 +23,14 @@ from .config_writer import write_values
 from .database import Database
 from .ev import EVLog
 from .ev_guard import Guard
+from .ifttt import Notifier, SendError
 from .openevse import ControlError, MockCharger, OpenEVSE
 from .pace import FASTEST, SLOWEST
 from .providers import BasePowerProvider, MockProvider
 from .reports import FIELDS, RANGES, Reports
+from .settings import (
+    CAR, IFTTT, CarSettings, IftttSettings, SettingsError, car_changes, ifttt_changes, public,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "static"
@@ -47,6 +53,10 @@ class Order(BaseModel):
 
 class Switch(BaseModel):
     on: bool
+
+
+class Test(BaseModel):
+    event: Literal["battery", "grid"]
 
 
 class Rates(BaseModel):
@@ -78,10 +88,14 @@ def make_app(config: Config) -> FastAPI:
         if not config.ev_address:
             raise ValueError("OpenEVSE is turned on but has no address. Set address under [openevse], or OPENEVSE_ADDRESS.")
         charger = OpenEVSE(config.ev_address, config.ev_username, config.ev_password)
+    # These five are replaced, never changed in place, when the settings change. A
+    # request that is under way keeps the ones it started with.
     ev = EVLog(db) if charger else None
     reports = Reports(db, config, ev)
     guard = Guard(db, ev, charger, config.ev_pause_on_battery) if ev and config.ev_control else None
-    collector = Collector(provider, db, config, charger, ev, guard)
+    notifier = Notifier(db, lambda: reports.live(), config.ifttt_enabled, config.ifttt_key)
+    collector = Collector(provider, db, config, charger, ev, guard, notifier)
+    car_lock = asyncio.Lock()
     rates_fixed = bool({"POLL_INTERVAL_SECONDS", "BACKGROUND_POLL_SECONDS"} & set(config.from_environment))
 
     @asynccontextmanager
@@ -92,6 +106,7 @@ def make_app(config: Config) -> FastAPI:
         finally:
             await collector.stop()
             await provider.close()
+            await notifier.close()
             if charger:
                 await charger.close()
             db.close()
@@ -170,28 +185,106 @@ def make_app(config: Config) -> FastAPI:
 
     @app.post("/api/ev/control")
     async def ev_control(order: Order, x_dashboard: str | None = Header(None)) -> dict[str, Any]:
-        _may_control(x_dashboard)
-        try:
-            await charger.control(order.action, order.value)
-        except ControlError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        except httpx.HTTPError as exc:
-            raise HTTPException(502, describe(exc, "The charger")) from exc
-        guard.person_chose(order.action)
-        ev.event(int(time.time()), f"control_{order.action}", None if order.value is None else f"{order.value:g}")
-        await collector.poll("charger")
-        return {"ev": reports.ev_now(int(time.time()))}
+        async with car_lock:
+            _may_control(x_dashboard)
+            try:
+                await charger.control(order.action, order.value)
+            except ControlError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            except httpx.HTTPError as exc:
+                raise HTTPException(502, describe(exc, "The charger")) from exc
+            guard.person_chose(order.action)
+            ev.event(int(time.time()), f"control_{order.action}",
+                     None if order.value is None else f"{order.value:g}")
+            await collector.poll("charger")
+            return {"ev": reports.ev_now(int(time.time()))}
 
     @app.post("/api/ev/pause-on-battery")
     async def pause_on_battery(switch: Switch, x_dashboard: str | None = Header(None)) -> dict[str, Any]:
-        _may_control(x_dashboard)
+        nonlocal config
+        async with car_lock:
+            _may_control(x_dashboard)
+            _save({("openevse", "pause_on_battery"): switch.on})
+            config = replace(config, ev_pause_on_battery=switch.on)
+            guard.enabled = switch.on
+            guard.wake.set()
+            return {"on": guard.enabled}
+
+    @app.get("/api/settings")
+    def settings() -> dict[str, Any]:
+        shown = public(config)
+        shown["ev"]["pause_on_battery"] = config.ev_pause_on_battery
+        shown["ifttt"]["last"] = notifier.state["last"]
+        return shown
+
+    @app.post("/api/settings/ev")
+    async def set_car(asked: CarSettings, x_dashboard: str | None = Header(None)) -> dict[str, Any]:
+        nonlocal config, charger, ev, guard, reports
+        _from_dashboard(x_dashboard)
+        async with car_lock:
+            new = _allowed(car_changes, config, asked)
+            _save({CAR[name][1]: value for name, value in new.items()})
+            before, old = config, charger
+            config = replace(config, **{CAR[name][0]: value for name, value in new.items()})
+            same = before.ev_enabled and config.ev_enabled and all(
+                getattr(before, name) == getattr(config, name)
+                for name in ("ev_address", "ev_username", "ev_password")
+            )
+            if guard and not (config.ev_enabled and config.ev_control and config.ev_address == before.ev_address):
+                await guard.let_go()
+            if not same:
+                charger = None
+                if config.ev_enabled and config.provider == "mock":
+                    charger = old or MockCharger()
+                elif config.ev_enabled:
+                    charger = OpenEVSE(config.ev_address, config.ev_username, config.ev_password)
+            ev = (ev or EVLog(db)) if charger else None
+            guard = Guard(db, ev, charger, config.ev_pause_on_battery) if ev and config.ev_control else None
+            reports = Reports(db, config, ev)
+            await collector.set_car(charger, ev, guard)
+            if old and old is not charger:
+                await old.close()
+            if charger:
+                await collector.poll("charger")
+            if config.provider == "mock":
+                # The demo home's own numbers include its car.
+                provider.charger = charger
+                for name in ("live", "usage", "details"):
+                    await collector.poll(name)
+            return {"error": collector.sources["charger"]["error"] if charger else None}
+
+    @app.post("/api/settings/ifttt")
+    async def set_ifttt(asked: IftttSettings, x_dashboard: str | None = Header(None)) -> dict[str, Any]:
+        nonlocal config
+        _from_dashboard(x_dashboard)
+        new = _allowed(ifttt_changes, config, asked)
+        _save({IFTTT[name][1]: value for name, value in new.items()})
+        config = replace(config, **{IFTTT[name][0]: value for name, value in new.items()})
+        notifier.set(config.ifttt_enabled, config.ifttt_key)
+        return {}
+
+    @app.post("/api/ifttt/test")
+    async def test_ifttt(test: Test, x_dashboard: str | None = Header(None)) -> dict[str, Any]:
+        _from_dashboard(x_dashboard)
+        if not config.ifttt_key:
+            raise HTTPException(422, "Enter your Webhooks key first")
         try:
-            write_values(config.path, {("openevse", "pause_on_battery"): switch.on})
+            await notifier.send(test.event, int(time.time()), test=True)
+        except SendError as exc:
+            raise HTTPException(502, str(exc)) from None
+        return {}
+
+    def _allowed(check: Any, *given: Any) -> dict[str, Any]:
+        try:
+            return check(*given)
+        except SettingsError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    def _save(values: dict[tuple[str, str], Any]) -> None:
+        try:
+            write_values(config.path, values)
         except OSError as exc:
             raise HTTPException(500, "Could not save this to the config file") from exc
-        guard.enabled = switch.on
-        guard.wake.set()
-        return {"on": guard.enabled}
 
     @app.post("/api/polling")
     async def polling(rates: Rates, x_dashboard: str | None = Header(None)) -> dict[str, Any]:
@@ -200,13 +293,10 @@ def make_app(config: Config) -> FastAPI:
             raise HTTPException(409, "These are set in the compose file. Change them there.")
         pace = collector.pace
         background = max(rates.active, rates.background)
-        try:
-            write_values(config.path, {
-                ("collector", "poll_interval_seconds"): rates.active,
-                ("collector", "background_poll_seconds"): background,
-            })
-        except OSError as exc:
-            raise HTTPException(500, "Could not save this to the config file") from exc
+        _save({
+            ("collector", "poll_interval_seconds"): rates.active,
+            ("collector", "background_poll_seconds"): background,
+        })
         pace.set(rates.active, background)
         pace.changed.set()
         return {"active": pace.active, "background": pace.background}
@@ -214,7 +304,7 @@ def make_app(config: Config) -> FastAPI:
     def _may_control(x_dashboard: str | None) -> None:
         _need_ev()
         if not config.ev_control:
-            raise HTTPException(403, "Charger control is turned off in the config")
+            raise HTTPException(403, "Charger control is turned off in the settings")
         _from_dashboard(x_dashboard)
 
     def _from_dashboard(x_dashboard: str | None) -> None:

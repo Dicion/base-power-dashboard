@@ -675,36 +675,169 @@ export function ev(ctx) {
 const SOURCES = { live: ["Battery and power", "Charge, power, voltage"], usage: ["Hourly usage", "Energy, cost, grid support"], details: ["Account and history", "Daily totals, bill, hardware"],
   charger: ["Car charger", "OpenEVSE on this network"] };
 
-export function system(ctx) {
-  const feeds = h("section.panel.side"), car = h("section.panel.side"), pace = h("section.panel.side"), box = h("section.panel.side"), store = h("section.panel.side");
+export function system(ctx, tab) {
+  const settings = tab === "settings";
+  ctx.controls.append(segments([["", "Status"], ["settings", "Settings"]], settings ? "settings" : "",
+    (v) => { location.hash = v ? `system/${v}` : "system"; }, "Section"));
+  return settings ? settingsTab(ctx) : statusTab(ctx);
+}
+
+function statusTab(ctx) {
+  const feeds = h("section.panel.side"), car = h("section.panel.side"), box = h("section.panel.side"), store = h("section.panel.side");
   let data;
-  const toggle = h("button.switch", { type: "button", role: "switch", "aria-labelledby": "pause-label" }, h("i"));
-  const trouble = h("p", { role: "alert", style: "color:var(--alert)" });
-  toggle.addEventListener("click", async () => {
-    const on = toggle.getAttribute("aria-checked") !== "true";
-    toggle.disabled = true;
-    trouble.textContent = "";
-    try {
-      await ctx.post("ev/pause-on-battery", { on });
-    } catch (error) {
-      trouble.textContent = error.message;
+  function draw() {
+    const d = ctx.summary;
+    if (!d || !data) return;
+    fill(feeds, h("h2", null, "Where the data comes from"),
+      ...Object.entries(SOURCES).filter(([key]) => d.health.sources[key]).map(([key, [title, what]]) => {
+        const src = d.health.sources[key];
+        return h("div", { style: "padding:.8rem 0;border-top:1px solid var(--rule)" },
+          h("strong", null, dot(src.error ? "alert" : src.ok_at ? "good" : ""), title),
+          h("div.note", null, what),
+          h("div", { style: src.error ? "color:var(--alert)" : "" }, src.error || (src.ok_at ? `Updated ${ago(d.now - src.ok_at)}` : "Waiting for the first answer"),
+            h("span.note", null, `, checked every ${src.every < 60 ? `${src.every} seconds` : span(src.every)}`)));
+      }),
+      h("p.note", { style: "margin-top:auto" }, "This dashboard only reads from Base. It has no way to control the battery. During an outage it needs your internet connection to stay up to date."));
+    const e = d.ev, charger = data.ev || {};
+    if (e) {
+      fill(car, h("h2", null, "Car charger"), facts([["Right now", evDoing(e)], ["Address", e.address || "–"],
+        ["Firmware", [charger.wifi_firmware, charger.firmware].filter(Boolean).join(", ") || "–"],
+        ["Wi-Fi signal", charger.wifi_dbm ? `${num(charger.wifi_dbm, 0)} dBm` : "–"],
+        ["Pause on battery", e.pause_on_battery ? "On" : "Off"]]));
     }
-    draw();
-  });
-  function drawCar(e) {
-    const info = data.ev || {};
-    toggle.setAttribute("aria-checked", String(Boolean(e.pause_on_battery)));
-    toggle.disabled = !e.control;
-    fill(car, h("h2", null, "EV"),
-      h("div.setting", null, h("strong", { id: "pause-label" }, "Pause charging when on battery"), toggle),
-      h("p.note", null, !e.control ? "To use this, set allow_control = true under [openevse] in the config file."
-        : "If the grid goes down, the car stops charging so the battery lasts longer for the house. It starts again once the grid has been back for 2 minutes. Grid support does not count."),
-      e.paused_for_battery && h("p", { style: "font-weight:600;color:var(--alert);margin-top:.4rem" }, "Paused now: the house is on battery."),
-      trouble,
-      facts([["Right now", evDoing(e)], ["Address", e.address || "–"],
-        ["Firmware", [info.wifi_firmware, info.firmware].filter(Boolean).join(", ") || "–"],
-        ["Wi-Fi signal", info.wifi_dbm ? `${num(info.wifi_dbm, 0)} dBm` : "–"]]));
+    const { info, device } = data;
+    const wifi = (info.wifi_networks || []).find((n) => n.ssid === device.wifi?.ssid) || {};
+    fill(box, h("h2", null, "Battery hardware"), facts([
+      ["Model", hardware(info)], ["Size", d.capacity ? `${num(d.capacity, 1)} kWh` : "–"], ["Part", info.sku || "–"],
+      ["Wi-Fi network", device.wifi?.ssid || "–"],
+      ["Wi-Fi", { CONNECTED: "Connected", NOT_CONNECTED: "Not connected, using cellular", CONNECTING: "Connecting", UNAVAILABLE: "Not available" }[device.wifi?.status] || "–"],
+      ["Wi-Fi signal", wifi.signal ? `${num(wifi.signal, 0)}%` : "–"],
+      ["Generator", device.generator === "DISCONNECTED" ? "Not connected" : device.generator ? "Connected" : "–"],
+      ["Solar", info.has_solar ? "Yes" : "None"],
+      ["Next service visit", info.service_visit ? dayTime(info.service_visit) : "None planned"]]));
+    fill(store, h("h2", null, "This dashboard"), facts([
+      ["Version", d.health.version], ["Recording since", data.first ? dayTime(data.first) : "–"],
+      ["Readings stored", num(data.readings, 0)], ["Days of history", num(data.days_kept, 0)],
+      ["Watched, last 7 days", `${num(data.coverage_7d * 100, 1)}%`], ["Database", `${num(data.db_bytes / 1048576, 1)} MB`],
+      ["Minute detail kept", `${data.retention} days`], ["Time zone", info.timezone || "–"]]));
   }
+  const refresh = async () => { data = await ctx.get("system"); draw(); };
+  refresh();
+  return { el: h("div.page.system", null, feeds, ctx.summary?.ev ? h("div.stack.feeds", null, box, car) : box, store), update: draw, refresh };
+}
+
+// -- settings -----------------------------------------------------------------
+
+let labels = 0;
+
+// A switch with its name beside it. The change is shown once it has been saved.
+function toggleRow(text, save, plain) {
+  const id = `toggle-${++labels}`;
+  const button = h(plain ? "button.switch.plain" : "button.switch", { type: "button", role: "switch", "aria-labelledby": id, "aria-checked": "false" }, h("i"));
+  button.addEventListener("click", () => save(button.getAttribute("aria-checked") !== "true"));
+  return {
+    el: h("div.setting", null, h("strong", { id }, text), button),
+    set(on, disabled) { button.setAttribute("aria-checked", String(Boolean(on))); button.disabled = Boolean(disabled); },
+  };
+}
+
+// A labelled box. A secret one never shows what is saved, only that something is.
+function field(text, { hint = "", secret, remove } = {}) {
+  const id = `field-${++labels}`;
+  const input = h("input", { id, type: secret ? "password" : "text", placeholder: hint, maxlength: 200,
+    autocomplete: secret ? "new-password" : "off", autocapitalize: "none", spellcheck: "false" });
+  const clear = remove && h("button.button", { type: "button", hidden: true, "aria-label": `Remove the saved ${text.toLowerCase()}` }, "Remove");
+  if (clear) clear.addEventListener("click", remove);
+  return {
+    el: h("div.field", null, h("label", { for: id }, text), input, clear), input,
+    set(value, locked, saved) {
+      input.value = value;
+      input.disabled = locked;
+      if (secret) input.placeholder = saved ? "Saved" : hint;
+      if (clear) clear.hidden = !saved || locked;
+    },
+  };
+}
+
+// Shared by the panels that are saved to the server: one message line, one form
+// that is not overwritten while someone is typing in it.
+function settingsForm(ctx, path, collect, show) {
+  const message = h("p", { role: "status" });
+  const save = h("button.button.save", { type: "submit" }, "Save");
+  const el = h("form.form", { autocomplete: "off" });
+  let dirty = false, busy = false;
+  const say = (text, bad) => { message.textContent = text; message.className = bad ? "bad" : "note"; };
+  async function send(changes, to = path, done = "Saved") {
+    if (busy) return;
+    busy = true;
+    save.disabled = true;
+    say("Working on it");
+    try {
+      const answer = await ctx.post(to, changes);
+      dirty = busy = false;
+      await show();
+      say(answer.error ? `Saved, but: ${answer.error}` : done, Boolean(answer.error));
+    } catch (error) {
+      say(error.message, true);
+    }
+    busy = false;
+    save.disabled = false;
+  }
+  el.addEventListener("input", () => { dirty = true; say("Not saved yet"); });
+  el.addEventListener("submit", (event) => { event.preventDefault(); send(collect()); });
+  return { el, message, save, send, get dirty() { return dirty || busy; } };
+}
+
+function settingsTab(ctx) {
+  const pace = h("section.panel.side");
+  let saved;
+  const load = async () => { saved = await ctx.get("settings"); draw(); };
+
+  // Car charger
+  const isLocked = (part, name) => saved[part].locked.includes(name);
+  const carForm = settingsForm(ctx, "settings/ev", () => carValues(), load);
+  const address = field("Address", { hint: "192.168.1.50" });
+  const username = field("User name", { hint: "Only if it has one" });
+  const password = field("Password", { hint: "Only if it has one", secret: true, remove: () => carForm.send({ password: "" }) });
+  const perKwh = field("Miles per kWh", { hint: "Optional, such as 2.5, 3.5" });
+  const carFields = { address, username, password, miles_per_kwh: perKwh };
+  const carValues = (more) => {
+    const values = {};
+    for (const [name, box] of Object.entries(carFields)) {
+      if (!isLocked("ev", name) && (name !== "password" || box.input.value)) values[name] = box.input.value;
+    }
+    return { ...values, ...more };
+  };
+  const carOn = toggleRow("OpenEVSE car charger", (on) => carForm.send(carValues({ enabled: on })));
+  const control = toggleRow("Control buttons", (on) => carForm.send(carValues({ allow_control: on })));
+  const pause = toggleRow("Pause charging when on battery", (on) => carForm.send({ on }, "ev/pause-on-battery"));
+  const pauseNote = h("p.note");
+  fill(carForm.el, h("h2", null, "Car charger"), carOn.el,
+    h("p.note", null, "Adds the EV page and shows the car apart from the house everywhere."),
+    address.el, username.el, password.el, perKwh.el, h("div.saving", null, carForm.save, carForm.message),
+    control.el, h("p.note", null, "Lets anyone on your network pause the car, lower its current and set a limit here."),
+    pause.el, pauseNote);
+
+  // IFTTT
+  const newsForm = settingsForm(ctx, "settings/ifttt", () => newsValues(), load);
+  const key = field("Webhooks key", { hint: "From IFTTT", secret: true, remove: () => newsForm.send({ key: "" }) });
+  const newsValues = (more) => ({ ...(key.input.value && !isLocked("ifttt", "key") ? { key: key.input.value } : {}), ...more });
+  const newsOn = toggleRow("Tell IFTTT", (on) => newsForm.send(newsValues({ enabled: on })), true);
+  const testers = [["battery", "Test on battery"], ["grid", "Test on grid"]].map(([event, text]) => {
+    const button = h("button.button", { type: "button" }, text);
+    button.addEventListener("click", () => newsForm.send({ event }, "ifttt/test", "Sent. Your Applets for it should run now"));
+    return button;
+  });
+  const lastSent = h("div"), newsNote = h("p.note");
+  const link = (href, text) => h("a.link", { href, target: "_blank", rel: "noreferrer" }, text);
+  fill(newsForm.el, h("h2", null, "IFTTT"), newsOn.el,
+    h("p.note", null, "Sets off your IFTTT Applets when the house goes on battery and when the grid is back."),
+    key.el, h("div.saving", null, newsForm.save, newsForm.message),
+    h("p.note", null, "To get the key, connect ", link("https://ifttt.com/maker_webhooks", "Webhooks"), " on IFTTT and open its Documentation. Then make Applets that start with \u201cReceive a web request\u201d and use these event names:"),
+    facts([["On battery", "base_on_battery"], ["Back on grid", "base_on_grid"]]),
+    h("div.testers", null, testers), h("p.note", null, "A test runs whatever your Applets do."),
+    lastSent, newsNote);
+
   const slow = h("button.switch.plain", { type: "button", role: "switch", "aria-labelledby": "slow-label" }, h("i"));
   slow.addEventListener("click", async () => { await ctx.slow.set(!ctx.slow.get()); drawPace(); });
   const active = stepper("Active", 30), background = stepper("Background", 30);
@@ -726,51 +859,56 @@ export function system(ctx) {
     h("p.note", null, "Lowers the polling rate to the background rate for long-term monitoring, such as on a wall tablet. This device remembers it."),
     h("div.orders", null, active.el, background.el), paceTrouble,
   ];
-  const paceNow = h("div"), paceNote = h("p.note");
+  const paceNow = h("div"), paceNote = h("div.explain");
   fill(pace, ...pacePanel, paceNow, paceNote);
   function drawPace() {
     const p = ctx.summary.polling;
     slow.setAttribute("aria-checked", String(ctx.slow.get()));
     const text = (v) => `${v}s`;
     active.set({ now: p.active, low: p.fastest, high: p.slowest, text, disabled: p.fixed, commit: (v) => setRates({ active: v }) });
-    background.set({ now: p.background, low: p.active, high: p.slowest, text, disabled: p.fixed, commit: (v) => setRates({ background: v }) });
+    // Background is never the faster one, so lowering it past Active takes that along.
+    background.set({ now: p.background, low: p.fastest, high: p.slowest, text, disabled: p.fixed, commit: (v) => setRates({ background: v, active: Math.min(v, p.active) }) });
     fill(paceNow, facts([["Right now", `${p.rate}s, ${WHY[p.reason]}`]]));
-    paceNote.textContent = `${p.fixed ? "These rates are set in the compose file. " : ""}Active is used while a page is open, and during an outage. In the background, a switch to battery can be noticed up to ${p.background} seconds late. That delays anything it triggers, such as pausing the car, and a shorter outage may not be logged.`;
+    const now = `${p.rate} seconds`;
+    fill(paceNote,
+      p.fixed && h("p.note", null, "These rates are set in the compose file. Change them there."),
+      h("h3", null, "Automations wait for this too"),
+      h("p", null, "The dashboard only learns about an outage when it next asks Base. So pausing the car and telling IFTTT can each take up to one full polling interval to start. ",
+        h("strong", null, `Right now that is up to ${now}.`)),
+      p.background !== p.active && h("p", null, `With no page open, or only pages in slow mode, it is up to ${p.background} seconds. While someone is watching, and once an outage is noticed, it is up to ${p.active}.`),
+      p.background > p.fastest ? h("p", null, h("strong", null, "For faster automations, lower Background."), ` It is the rate in use most of the time. The lowest is ${p.fastest} seconds.`)
+        : h("p", null, "This is as fast as it goes."),
+      h("p.note", null, "Base can take a little longer to report an outage itself, and that comes on top. An outage shorter than the interval may be missed. Lower rates also mean more requests to Base, so go only as low as you need."));
   }
   const theme = segments([["auto", "Match device"], ["light", "Light"], ["dark", "Dark"]], ctx.theme.get(), ctx.theme.set, "Appearance");
+  const looks = h("section.panel.side", null, h("h2", null, "Appearance"), theme, h("p.note", null, "On this device only."));
+
   function draw() {
     const d = ctx.summary;
-    if (!d || !data) return;
-    fill(feeds, h("h2", null, "Where the data comes from"),
-      ...Object.entries(SOURCES).filter(([key]) => d.health.sources[key]).map(([key, [title, what]]) => {
-        const src = d.health.sources[key];
-        return h("div", { style: "padding:.8rem 0;border-top:1px solid var(--rule)" },
-          h("strong", null, dot(src.error ? "alert" : src.ok_at ? "good" : ""), title),
-          h("div.note", null, what),
-          h("div", { style: src.error ? "color:var(--alert)" : "" }, src.error || (src.ok_at ? `Updated ${ago(d.now - src.ok_at)}` : "Waiting for the first answer"),
-            h("span.note", null, `, checked every ${src.every < 60 ? `${src.every} seconds` : span(src.every)}`)));
-      }),
-      h("p.note", { style: "margin-top:auto" }, "This dashboard only reads from Base. It has no way to control the battery. During an outage it needs your internet connection to stay up to date."));
-    if (d.ev) drawCar(d.ev);
+    if (!d) return;
     drawPace();
-    const { info, device } = data;
-    const wifi = (info.wifi_networks || []).find((n) => n.ssid === device.wifi?.ssid) || {};
-    fill(box, h("h2", null, "Battery hardware"), facts([
-      ["Model", hardware(info)], ["Size", d.capacity ? `${num(d.capacity, 1)} kWh` : "–"], ["Part", info.sku || "–"],
-      ["Wi-Fi network", device.wifi?.ssid || "–"],
-      ["Wi-Fi", { CONNECTED: "Connected", NOT_CONNECTED: "Not connected, using cellular", CONNECTING: "Connecting", UNAVAILABLE: "Not available" }[device.wifi?.status] || "–"],
-      ["Wi-Fi signal", wifi.signal ? `${num(wifi.signal, 0)}%` : "–"],
-      ["Generator", device.generator === "DISCONNECTED" ? "Not connected" : device.generator ? "Connected" : "–"],
-      ["Solar", info.has_solar ? "Yes" : "None"],
-      ["Next service visit", info.service_visit ? dayTime(info.service_visit) : "None planned"]]));
-    fill(store, h("h2", null, "This dashboard"), facts([
-      ["Version", d.health.version], ["Recording since", data.first ? dayTime(data.first) : "–"],
-      ["Readings stored", num(data.readings, 0)], ["Days of history", num(data.days_kept, 0)],
-      ["Watched, last 7 days", `${num(data.coverage_7d * 100, 1)}%`], ["Database", `${num(data.db_bytes / 1048576, 1)} MB`],
-      ["Minute detail kept", `${data.retention} days`], ["Time zone", info.timezone || "–"]]),
-    h("h2", null, "Appearance"), theme);
+    if (!saved) return;
+    const e = saved.ev, n = saved.ifttt;
+    if (!carForm.dirty) {
+      for (const [name, box] of Object.entries(carFields)) box.set(name === "password" ? "" : e[name], isLocked("ev", name), e.has_password);
+    }
+    carOn.set(e.enabled, isLocked("ev", "enabled"));
+    control.set(e.allow_control, isLocked("ev", "allow_control"));
+    pause.set(e.pause_on_battery && e.allow_control, !e.enabled || !e.allow_control);
+    fill(pauseNote, d.ev?.paused_for_battery ? h("strong.bad", null, "Paused now: the house is on battery.")
+      : !e.enabled || !e.allow_control ? "Turn on the charger and its control buttons to use this."
+        : "Keeps the battery for the house. The car starts again once the grid has been back for 2 minutes. Grid support does not count.");
+    if (!newsForm.dirty) key.set("", isLocked("ifttt", "key"), n.has_key);
+    newsOn.set(n.enabled, isLocked("ifttt", "enabled"));
+    testers.forEach((b) => { b.disabled = !n.has_key; });
+    const last = n.last, what = last && `${last.event === "battery" ? "On battery" : "Back on grid"}${last.test ? ", test" : ""}`;
+    fill(lastSent, facts([["Last message", last ? `${what}, ${dayTime(last.ts)}` : "None yet"], last?.error && ["It failed", last.error, { bad: true }]]));
+    newsNote.textContent = `Needs your internet during the outage. "On battery" can take up to one polling interval, ${d.polling.background} seconds in the background. "Back on grid" also waits until it has held for 2 minutes.`;
   }
-  const refresh = async () => { data = await ctx.get("system"); draw(); };
-  refresh();
-  return { el: h("div.page.system", null, ctx.summary?.ev ? h("div.stack.feeds", null, feeds, car) : feeds, h("div.stack.feeds", null, box, pace), store), update: draw, refresh };
+  load();
+  if (ctx.summary) drawPace();
+  return {
+    el: h("div.page.system", null, h("section.panel.side", null, carForm.el), h("section.panel.side", null, newsForm.el), h("div.stack.feeds", null, pace, looks)),
+    update: draw, refresh: load,
+  };
 }

@@ -39,6 +39,10 @@ class EVLog:
     def observe(self, r: ChargerReading) -> None:
         if r.starting:
             return
+        if r.device and (known := self.db.get("ev_device")) != r.device:
+            if known:
+                self._new_charger()
+            self.db.put("ev_device", r.device)
         last = self.db.one("SELECT * FROM ev_readings ORDER BY ts DESC LIMIT 1")
         if last and r.ts <= last["ts"]:
             return
@@ -104,6 +108,14 @@ class EVLog:
             self.event(r.ts, "charging")
         elif was_charging and r.connected and not r.charging and not r.fault:
             self.event(r.ts, "stopped", f"{self._last_kwh():.1f}")
+
+    def _new_charger(self) -> None:
+        """Another charger has its own counters, so the old ones must not be compared."""
+        last, session = self.latest(), self.current_session()
+        if session:
+            self._finish(session, last.get("ts") or session["started_at"], 0)
+        if last:
+            self.db._write("UPDATE ev_readings SET total_kwh=NULL, connected=0 WHERE ts=?", [(last["ts"],)])
 
     def _energy_since(self, last: dict[str, Any], r: ChargerReading) -> float:
         if not last or r.total_kwh is None or last["total_kwh"] is None:

@@ -20,6 +20,8 @@ Base cloud -> providers/base.py -> collector.py -> database.py -> reports.py -> 
 | `openevse.py` | The car charger: reading, controlling, and a pretend one for the demo |
 | `ev.py` | Car readings, energy per hour, charges and charger events |
 | `ev_guard.py` | Pauses the car while the house is on battery |
+| `ifttt.py` | Tells IFTTT when the house goes on battery and back |
+| `settings.py` | What the Settings page may change, and what it may see |
 | `static/js/` | `app.js` routing, `pages.js` pages, `chart.js` charts, `ui.js` helpers |
 
 ## What is polled
@@ -71,6 +73,10 @@ charge estimate is never stored, so correcting the battery size corrects history
 
 - The container must work with nothing but two empty folders. It makes its own config,
   and stops with a plain message if it cannot write. Scripts are only a convenience.
+- Settings changed on the page take effect without a restart. The charger, its history and
+  the reports are replaced as whole objects, so a request under way keeps the old ones.
+- What IFTTT was last told is stored, and compared with how things are at each reading. So
+  a restart in an outage neither repeats a message nor loses one.
 - The database does not use WAL mode. That needs shared memory, which folders shared
   from Windows, a Mac or a network drive may not support.
 - Missing is not zero, except inside `powerFlow`, where Base leaves out zeros.

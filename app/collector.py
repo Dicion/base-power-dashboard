@@ -13,7 +13,9 @@ from .config import Config
 from .database import Database, IncidentTracker
 from .ev import EVLog
 from .ev_guard import Guard
+from .ifttt import Notifier
 from .models import OUTAGE_STATES
+from .openevse import NotACharger
 from .pace import Pace, retry_after
 
 USAGE_EVERY = 900
@@ -26,13 +28,15 @@ class Collector:
     """Polls each source on its own clock, so a slow or failing one holds up nothing."""
 
     def __init__(self, provider: Any, db: Database, config: Config, charger: Any = None,
-                 ev: EVLog | None = None, guard: Guard | None = None):
+                 ev: EVLog | None = None, guard: Guard | None = None,
+                 notifier: Notifier | None = None):
         self.provider = provider
         self.db = db
         self.config = config
         self.charger = charger
         self.ev = ev
         self.guard = guard
+        self.notifier = notifier
         self.tracker = IncidentTracker(db, config.voltage_low, config.voltage_high)
         self.pace = Pace(config.poll_interval_seconds, config.background_poll_seconds)
         every = {
@@ -40,13 +44,11 @@ class Collector:
             "usage": USAGE_EVERY,
             "details": DETAILS_EVERY,
         }
+        self.sources = {name: _source(seconds) for name, seconds in every.items()}
         if charger:
-            every["charger"] = CHARGER_EVERY
-        self.sources: dict[str, dict[str, Any]] = {
-            name: {"every": seconds, "ok_at": None, "error": None, "failures": 0, "lock": asyncio.Lock()}
-            for name, seconds in every.items()
-        }
+            self.sources["charger"] = _source(CHARGER_EVERY)
         self._tasks: list[asyncio.Task] = []
+        self._car_tasks: list[asyncio.Task] = []
 
     def start(self) -> None:
         self.tracker.resume(int(time.time()))
@@ -55,20 +57,50 @@ class Collector:
                 for reading in (backlog := self.provider.backlog()):
                     self.tracker.observe(reading)
                 self.db.save_readings(backlog)
+        self._tasks = [
+            asyncio.create_task(self._run(name), name=name) for name in self.sources if name != "charger"
+        ]
+        if self.notifier:
+            self._tasks.append(asyncio.create_task(self._announce(), name="ifttt"))
+        self._start_car()
+
+    def _start_car(self) -> None:
         if self.ev and hasattr(self.charger, "backlog") and not self.ev.latest():
             with self.db.together():
                 for began, ended, kwh in self.charger.past():
                     self.ev.add_past(began, ended, kwh, estimated=False)
                 for reading in self.charger.backlog():
                     self.ev.observe(reading)
-        self._tasks = [asyncio.create_task(self._run(name), name=name) for name in self.sources]
+        if self.charger:
+            self._car_tasks.append(asyncio.create_task(self._run("charger"), name="charger"))
         if self.guard:
-            self._tasks.append(asyncio.create_task(self._watch(), name="guard"))
+            self._car_tasks.append(asyncio.create_task(self._watch(), name="guard"))
+
+    async def set_car(self, charger: Any, ev: EVLog | None, guard: Guard | None) -> None:
+        """Change, add or remove the charger while running. The caller closes the old one."""
+        await _cancel(self._car_tasks)
+        if charger is not self.charger:
+            self.sources.pop("charger", None)
+            # Trouble with the old one is over, whatever it was.
+            self.tracker.charger(int(time.time()), None)
+        self.charger, self.ev, self.guard = charger, ev, guard
+        if charger:
+            self.sources.setdefault("charger", _source(CHARGER_EVERY))
+        self._start_car()
 
     async def stop(self) -> None:
-        for task in self._tasks:
-            task.cancel()
-        await asyncio.gather(*self._tasks, return_exceptions=True)
+        await _cancel(self._car_tasks)
+        await _cancel(self._tasks)
+
+    async def _announce(self) -> None:
+        """On its own, so that a slow answer from IFTTT holds up nothing else."""
+        while True:
+            await self.notifier.wake.wait()
+            self.notifier.wake.clear()
+            try:
+                await self.notifier.step()
+            except Exception as exc:
+                logging.error("Unexpected error telling IFTTT: %s", type(exc).__name__)
 
     async def _watch(self) -> None:
         """Let the guard look at every new reading of the house or the car."""
@@ -115,13 +147,15 @@ class Collector:
                 await getattr(self, f"_{name}")()
                 if self.guard and name in ("live", "charger"):
                     self.guard.wake.set()
+                if self.notifier and name == "live":
+                    self.notifier.wake.set()
                 source["ok_at"], source["error"], source["failures"] = int(time.time()), None, 0
                 return self.every(name)
             except Exception as exc:
                 source["failures"] += 1
                 source["error"] = describe(exc, "The charger" if name == "charger" else "Base")
                 logging.warning("%s poll failed: %s", name, source["error"])
-                if not isinstance(exc, (httpx.HTTPError, AuthenticationError)):
+                if not isinstance(exc, (httpx.HTTPError, AuthenticationError, NotACharger)):
                     logging.exception("Unexpected error in %s poll", name)
                 if name == "live":
                     self.tracker.poll_failed(int(time.time()))
@@ -167,18 +201,31 @@ class Collector:
         self.db.put("info", {**self.db.get("info", {}), **details.info})
 
 
+def _source(seconds: int) -> dict[str, Any]:
+    return {"every": seconds, "ok_at": None, "error": None, "failures": 0, "lock": asyncio.Lock()}
+
+
+async def _cancel(tasks: list[asyncio.Task]) -> None:
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+    tasks.clear()
+
+
 def describe(exc: Exception, who: str = "Base") -> str:
     """A message fit for the wall: says what is wrong, never leaks a URL or token."""
     if isinstance(exc, AuthenticationError):
         return str(exc)
+    if isinstance(exc, NotACharger):
+        return "What answers at that address is not an OpenEVSE charger"
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code
         if who != "Base" and code in (401, 403):
-            return "The charger wants a password. Set it under [openevse] in the config"
+            return "The charger wants a password. Set it on the System page, under Settings"
         return f"{who} answered with HTTP {code}"
     if isinstance(exc, httpx.TimeoutException):
         return f"{who} did not answer in time"
     if isinstance(exc, httpx.HTTPError):
         return "Could not reach Base over the internet" if who == "Base" else (
-            "Could not reach the charger. Check its address in the config")
+            "Could not reach the charger. Check its address, and that it has power")
     return f"Unexpected problem ({type(exc).__name__}); see the log"

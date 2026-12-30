@@ -2,7 +2,8 @@
 
 Not started, roughly most useful first:
 
-- A notification when the house switches to battery and when it comes back
+- Generator power, once it has been seen in real data
+- Notifications without IFTTT
 - Learning this battery's real reserve from an outage, for a better estimate
 - Notes on events, such as "transformer blew on the corner"
 - A larger-text option for a tablet read from across the room

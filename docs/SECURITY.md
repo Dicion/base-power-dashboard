@@ -8,7 +8,7 @@
   everything in `config/` except the template.
 - **It cannot control the battery.** `providers/base.py` refuses any call that is
   not on its read-only list, and a test checks that.
-- **It can control a car charger, if you allow it.** With `allow_control = true`
+- **It can control a car charger, if you allow it.** With control buttons on
   anyone on your network can press the buttons, as they already can on the
   charger's own page unless you set a password there. It is off by default.
   - The current can only be lowered. An OpenEVSE override can go past the
@@ -16,7 +16,15 @@
     before every change and refuses anything above it.
   - Every change ends when the car is unplugged.
   - Other websites cannot press the buttons through your browser.
-- Anyone on your network can change the polling rate on the System page, between 30 and
-  600 seconds.
+- **Anyone on your network can change what is on the Settings page**: the polling rate, the
+  car charger and whether it can be controlled, and the IFTTT key. To prevent that for a
+  setting, set it in the compose file, which locks it.
+  - A saved password or key is never sent back to the page. It can only be replaced or
+    removed.
+  - Changing the charger's address removes its saved password, so it cannot be sent to
+    another device.
+- **IFTTT** is the only place anything is sent to, other than Base and your charger, and only
+  if you turn it on. It gets the event name, the charge and the backup time. Anyone with
+  your Webhooks key can set off your Applets.
 - Errors shown on the page never include addresses or tokens.
 - When asking for help, share `/api/health` and the log, not `config/` or `data/`.

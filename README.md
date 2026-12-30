@@ -5,6 +5,9 @@ battery. It runs in one small container, keeps its own history, and works on a
 wall tablet, a phone or a desktop. Home Assistant is not needed. If you have an
 [OpenEVSE](https://www.openevse.com/) car charger it can show the car's share too.
 
+It can also tell [IFTTT](docs/CONFIGURATION.md#ifttt) when the house goes on battery and when
+the grid is back, to set off anything else.
+
 Unofficial, and not affiliated with Base Power. It reads the same cloud service
 the Base phone app uses, which is undocumented and could change.
 
@@ -57,9 +60,9 @@ docker exec -it base-power-dashboard python -m app.login
 docker restart base-power-dashboard
 ```
 
-Then open <http://localhost:8080>. Signing in emails you a code. Settings are in
-`config/config.toml`; restart after changing them. On a NAS you can put them in the
-compose file instead: see [Configuration](docs/CONFIGURATION.md#settings-without-the-file).
+Then open <http://localhost:8080>. Signing in emails you a code. Settings are on
+the System page. The rest are in `config/config.toml`, or in the compose file on a NAS: see
+[Configuration](docs/CONFIGURATION.md).
 
 ## Pages
 
@@ -73,13 +76,13 @@ compose file instead: see [Configuration](docs/CONFIGURATION.md#settings-without
 | EV | Charging now, past charges, cost, controls. Only with a charger set up |
 | Events | Everything notable, filterable |
 | Reports | Day, week, month or year, with spreadsheet downloads and printing |
-| System | Is the data fresh, what hardware is there, light or dark |
+| System | Is the data fresh, what hardware is there, and the settings |
 
 Landscape screens from 900 by 520 up never scroll as a whole. Below about 750 high, a side
 panel may scroll on its own. Phones and portrait tablets scroll normally.
 
 It goes easy on Base: once a minute while someone is looking, every four minutes otherwise.
-Both can be changed on the System page. For a screen that is always on, turn on
+Both can be changed on the Settings page. For a screen that is always on, turn on
 [slow mode](docs/CONFIGURATION.md#polling-rate) there.
 
 ## Moving or sharing it

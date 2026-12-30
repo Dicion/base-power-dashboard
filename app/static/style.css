@@ -313,6 +313,34 @@ a.flow:active { background: #26603a; }
 .switch[aria-checked="true"] i { transform: translateX(1.9rem); }
 .switch:disabled { opacity: 0.4; cursor: default; }
 
+.form { display: flex; flex-direction: column; gap: 0.3rem; }
+.form .setting { margin-top: 0.4rem; }
+.form h2 + .setting { margin-top: 0; }
+.field { display: grid; grid-template-columns: 8rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; margin-top: 0.35rem; }
+.field label { color: var(--muted); }
+.field input {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.field:not(:has(button:not([hidden]))) input { grid-column: 2 / -1; }
+.field input::placeholder { color: var(--muted); opacity: 1; }
+.field input:disabled { opacity: 0.6; }
+.saving { display: flex; align-items: center; gap: 0.8rem; min-height: 2.7rem; margin-top: 0.5rem; }
+.save { background: var(--green); color: var(--panel); }
+.save:not(:disabled):hover { background: var(--green); filter: brightness(1.1); }
+.form .bad { color: var(--alert); font-weight: 600; }
+.explain { display: grid; gap: 0.45rem; margin-top: 0.3rem; }
+.explain h3 { font-size: 1rem; font-weight: 600; }
+.testers { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.link { text-decoration: underline; }
+[hidden] { display: none !important; }
+
 /* Tables ----------------------------------------------------------------- */
 .table { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 0.5rem; }
 .rows { flex: 1; min-height: 0; overflow: hidden; }
@@ -421,6 +449,8 @@ tr.total td { font-weight: 650; border-bottom: 0; }
   .clock { text-align: left; }
   th, td { height: auto; padding: 0.55rem 0.6rem 0.55rem 0; vertical-align: top; font-size: 0.93rem; }
   .segments { flex-wrap: wrap; }
+  /* Below 16px, a phone zooms the page in when a box is tapped. */
+  .field input { font-size: max(16px, 1rem); }
   td.wide, td:nth-child(2):not(.num) { white-space: normal; max-width: none; }
   td.wide { width: auto; }
   td:has(.dot) { min-width: 10rem; }

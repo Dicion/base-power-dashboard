@@ -42,6 +42,9 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
 - Every platform keeps working: when a script or `compose.yaml` changes, change the
   others to match (`.sh`, `.cmd`, `compose.nas.yaml`, `docs/INSTALL.md`,
   `docs/UPDATING.md`).
+- The dashboard has no login or PIN. That is the owner's choice: it is for a home network.
+- Never send a saved password or key to the page, or let one into a log or an error. The
+  IFTTT key is part of its web address, so the text of an `httpx` error can contain it.
 - Any new setting needs a default, so an older `config.toml` keeps working, a name in
   `ENVIRONMENT` in `app/config.py` so a NAS can set it without the file, plus an
   explanation in `config/config.example.toml` and `docs/CONFIGURATION.md`.
@@ -60,7 +63,7 @@ After a deploy, check `/api/health`: every source should have `"error": null`.
 Browsers left open may need a reload to pick up new pages.
 
 After a layout change, look at every page (`#overview`, `#power`, `#battery`,
-`#grid`, `#energy`, `#ev`, `#events`, `#reports`, `#system`) at 1920x1080,
+`#grid`, `#energy`, `#ev`, `#events`, `#reports`, `#system`, `#system/settings`) at 1920x1080,
 1280x800, 1024x768 and a phone size. Above 900x520 in landscape the page cannot
 scroll. Side panels then scroll on their own, but anything else that does not fit is
 **silently cut off**. Compare `scrollHeight`
