@@ -368,7 +368,7 @@ def test_moving_to_another_charger_while_running(tmp_path, monkeypatch):
         assert "not an OpenEVSE" in (await post({"address": "192.0.2.3"})).json()["error"]
         assert (await post({"address": "192.0.2.1", "allow_control": True})).json() == {"error": None}
         await post({"on": True}, "ev/pause-on-battery")
-        for _ in range(50):
+        for _ in range(1000):
             await asyncio.sleep(0.02)
             if chargers.sent:
                 break

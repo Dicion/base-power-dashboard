@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 
 import httpx
 import pytest
@@ -73,40 +74,55 @@ class Provider:
         return Reading(ts=1_000_000 + self.calls, state=self.state)
 
 
-def _collector(tmp_path, provider):
+def _collector(tmp_path, provider, active=0.05):
     collector = Collector(provider, Database(tmp_path / "c.db"), Config())
-    # Seconds become hundredths, so the test does not have to wait.
-    collector.pace.active, collector.pace.background = 0.05, 5
+    # Nobody waits an hour, so anything that happens was brought about by the active rate.
+    collector.pace.active, collector.pace.background = active, 3600
     return collector
 
 
-def test_opening_the_page_fetches_at_once(tmp_path):
+async def _calls(provider, count):
+    """Wait for it, however slow this computer is today. Fails after 20 seconds."""
+    async with asyncio.timeout(20):
+        while provider.calls < count:
+            await asyncio.sleep(0.01)
+
+
+def test_opening_the_page_fetches_as_often_as_the_active_rate(tmp_path):
     async def run():
         provider = Provider()
         collector = _collector(tmp_path, provider)
         task = asyncio.create_task(collector._run("live"))
+        await _calls(provider, 1)
         await asyncio.sleep(0.2)
-        waiting = provider.calls
+        assert provider.calls == 1
         collector.pace.saw("phone", slow=False)
-        await asyncio.sleep(0.03)
-        opened = provider.calls
-        await asyncio.sleep(0.2)
+        await _calls(provider, 4)
         task.cancel()
-        return waiting, opened, provider.calls
 
-    waiting, opened, later = asyncio.run(run())
-    assert (waiting, opened) == (1, 2) and later >= 4
+    asyncio.run(run())
+
+
+def test_a_reading_that_is_already_due_is_not_waited_for(tmp_path):
+    async def run():
+        collector = _collector(tmp_path, Provider(), active=500)
+        waiting = asyncio.create_task(collector._until_due(time.monotonic() - 1000))
+        await asyncio.sleep(0.1)
+        assert not waiting.done()
+        collector.pace.saw("phone", slow=False)
+        await asyncio.wait_for(waiting, 20)
+
+    asyncio.run(run())
 
 
 def test_an_outage_found_in_the_background_speeds_it_up(tmp_path):
     async def run():
         provider = Provider("offGridOutage")
         task = asyncio.create_task(_collector(tmp_path, provider)._run("live"))
-        await asyncio.sleep(0.25)
+        await _calls(provider, 3)
         task.cancel()
-        return provider.calls
 
-    assert asyncio.run(run()) >= 3
+    asyncio.run(run())
 
 
 def test_someone_watching_does_not_rush_base_while_it_is_failing(tmp_path):

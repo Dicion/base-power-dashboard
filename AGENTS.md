@@ -71,6 +71,9 @@ python3 -m venv .venv
 ./scripts/deploy.sh USER@HOST      # send to the machine that runs it
 ```
 
+A test must not depend on how fast the computer is: GitHub's is sometimes slow, and a failed test
+there stops the release. Wait for the thing to happen, with a generous limit.
+
 After a deploy, check `/api/health`: every source should have `"error": null`.
 Browsers left open may need a reload to pick up new pages.
 
