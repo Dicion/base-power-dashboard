@@ -53,12 +53,12 @@ login, so treat it as private.
 
 ## During an outage
 
-The dashboard gets its data over the internet. To log an outage and pause the car
-as it happens, the Proxmox host, network switch, router and modem all need to be on
+The dashboard gets its data over the internet. To log an outage, pause the car
+and tell IFTTT as it happens, the Proxmox host, network switch, router and modem all need to be on
 power the battery backs up, and your provider has to stay up. A small UPS helps if
 any of them restart during the switchover. If the internet is down for the whole
 outage, the dashboard logs "Base unreachable" and cannot tell that the house was on
-battery.
+battery, so it does not pause the car or tell IFTTT either.
 
 ## More than one dashboard on the VM
 

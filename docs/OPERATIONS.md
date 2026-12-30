@@ -17,7 +17,10 @@ docker logs --tail 50 base-power-dashboard
 | Lost contact with the dashboard server | The browser cannot reach the container |
 | Could not reach the charger, or it did not answer in time | It has no power or Wi-Fi, or its address changed. Check the address under System, then Settings |
 | What answers at that address is not an OpenEVSE charger | Another device has that address now. Find the charger's new one, and reserve it in your router |
-| IFTTT did not accept the key | Copy the key again from IFTTT's Webhooks page. This is shown under System, then Settings |
+| IFTTT did not accept the key | Copy the key again from IFTTT's Webhooks page. IFTTT messages are shown under System, then Settings |
+| Could not reach IFTTT, or it did not answer in time | Your internet or IFTTT is down. It tries again while the message is still true |
+| IFTTT says too many messages were sent | Your IFTTT plan's limit. Check your account there |
+| An IFTTT test was sent, but nothing happened | The event name in the Applet is different. See [Test it](CONFIGURATION.md#4-test-it) |
 | No new reading for ... | The battery has stopped reporting to Base |
 
 ## Backup

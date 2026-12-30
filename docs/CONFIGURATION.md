@@ -143,33 +143,81 @@ to battery, and resumed once the grid has been back for 2 minutes.
 ## IFTTT
 
 [IFTTT](https://ifttt.com) can turn things on or off, send messages and much more. The
-dashboard tells it when the house goes on battery and when the grid is back.
+dashboard tells it when the house goes on battery and when the grid is back. What happens
+then is up to you. It is off until you set it up.
 
-1. On IFTTT, connect [Webhooks](https://ifttt.com/maker_webhooks), then open its
-   **Documentation**. Your key is at the top.
-2. On the dashboard, open System, then Settings. Paste the key under **IFTTT**, or the
-   whole address that ends in it, and turn on **Tell IFTTT**.
-3. On IFTTT, create an Applet. For **If This** choose Webhooks, **Receive a web request**,
-   and type one of these event names exactly. For **Then That** choose anything you like.
+### 1. Get your key
+
+On IFTTT, connect [Webhooks](https://ifttt.com/maker_webhooks) and open its
+**Documentation**. It shows your key, or an address with the key at the end:
+
+```text
+https://maker.ifttt.com/trigger/{event}/with/key/v2.aBcDeFgHiJkLmNoP
+```
+
+The key is everything after `/key/`. Newer ones start with `v2.`, and that is part of it.
+
+### 2. Give it to the dashboard
+
+Open **System**, then **Settings**. Under **IFTTT**, paste the key or the whole address,
+press **Save**, and turn on **Tell IFTTT**.
+
+### 3. Make the Applets
+
+On IFTTT, choose **Create**. You need one Applet for each event:
+
+1. **If This:** choose **Webhooks**, then **Receive a web request**. Do not choose the one
+   that says "with a JSON payload"; the dashboard does not set that off.
+2. Type one of these event names, exactly:
 
    | Event name | Sent |
    |---|---|
    | `base_on_battery` | When Base reports that the grid is down |
    | `base_on_grid` | When the grid has been back for 2 minutes |
 
-4. Press **Test on battery** or **Test on grid**. This runs your Applets for real.
+3. **Then That:** choose anything you like. An email or a phone notification is a good
+   first one. To do several things, make more Applets with the same event name.
 
-An Applet can use these: `Value1` is the charge in percent, `Value2` is the backup time
-left, such as `11 h 1 min`, and `Value3` is a ready-made sentence.
+These can go into the text of an email or notification:
 
-- **It can take up to one polling interval**, 240 seconds normally. See
-  [Polling rate](#polling-rate).
-- **It needs your internet during the outage**, and so does whatever IFTTT controls.
+| Name | What it is | Example |
+|---|---|---|
+| `Value1` | Battery charge, in percent | `87` |
+| `Value2` | Backup time left | `11 h 1 min` |
+| `Value3` | A ready-made sentence | `The house is on battery power. About 11 h 1 min left at this rate.` |
+
+`Value1` and `Value2` are empty if Base did not say. In a test, `Value3` starts with `Test:`.
+
+### 4. Test it
+
+Press **Test on battery** and **Test on grid**. **This runs your Applets for real**, so
+whatever they switch will switch. The page shows the last message and whether it was sent.
+
+If it was sent but nothing happened, the event name in the Applet is different, the Applet
+is turned off, or it uses the JSON trigger. IFTTT accepts any event name, so the dashboard
+cannot tell. The Applet's activity on IFTTT shows whether it ran.
+
+### Good to know
+
+- **It can take up to one polling interval**, 240 seconds normally, and 60 with a page
+  open. `base_on_grid` then waits at least 2 minutes more. For faster messages, lower the
+  background rate. See [Polling rate](#polling-rate).
+- **It needs your internet during the outage**, so the modem, the router and whatever runs
+  the dashboard need backed-up power. So does anything IFTTT is to control.
 - If the grid comes and goes, you get one message each way, not many.
 - A message that does not get through is tried again, up to every 15 minutes, while it is
-  still true. The page shows the last one sent and why it failed.
-- IFTTT's free plan has a monthly limit on how often Applets run.
+  still true.
+- Restarting or updating the dashboard in an outage does not repeat a message or lose one.
 - Turning it on during an outage sends `base_on_battery` straight away.
+- Grid support, when Base uses your battery with the grid still up, sends nothing.
+- IFTTT's free plan has a monthly limit on how often Applets run.
+- **Keep the key private.** Anyone who has it can set off your Applets. If it gets out,
+  make a new one on IFTTT and paste it over the old one.
+
+### Without the page
+
+In `config.toml`, set `enabled` and `key` under `[ifttt]`, or use `IFTTT_ENABLED` and
+`IFTTT_KEY` in the compose file. There, give only the key, not the whole address.
 
 ## Voltage band
 

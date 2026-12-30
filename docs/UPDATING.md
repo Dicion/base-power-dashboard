@@ -1,6 +1,6 @@
 # Updating
 
-Updating keeps your login, settings and history. It takes a few minutes, and the
+Updating keeps your login, settings and history, including your charger and IFTTT. It takes a few minutes, and the
 dashboard records nothing while it restarts.
 
 ## Is there a new version?
@@ -89,10 +89,10 @@ affected by this.
    [versions page](https://github.com/Dicion/base-power-dashboard/pkgs/container/base-power-dashboard).
 2. In your Docker app, open the project and edit its YAML. This is the text you pasted in
    when you installed it.
-3. Change the end of the `image` line to that number. For version 0.6.0:
+3. Change the end of the `image` line to that number. For version 0.7.1:
 
    ```yaml
-       image: ghcr.io/dicion/base-power-dashboard:0.6.0
+       image: ghcr.io/dicion/base-power-dashboard:0.7.1
    ```
 
    Change nothing else.

@@ -6,7 +6,7 @@ wall tablet, a phone or a desktop. Home Assistant is not needed. If you have an
 [OpenEVSE](https://www.openevse.com/) car charger it can show the car's share too.
 
 It can also tell [IFTTT](docs/CONFIGURATION.md#ifttt) when the house goes on battery and when
-the grid is back, to set off anything else.
+the grid is back, to send you a message, switch things off, or anything else IFTTT can do.
 
 Unofficial, and not affiliated with Base Power. It reads the same cloud service
 the Base phone app uses, which is undocumented and could change.
@@ -98,7 +98,7 @@ To give it to someone, share the git repository, or copy the folder **without
 
 - [Installing](docs/INSTALL.md): Windows, Linux, Mac, NAS
 - [Updating](docs/UPDATING.md): getting a new version, on each kind of device
-- [Configuration](docs/CONFIGURATION.md): settings, login, logo
+- [Configuration](docs/CONFIGURATION.md): settings, car charger, IFTTT, login, logo
 - [Proxmox](docs/PROXMOX.md): running it full time in a VM
 - [Wall tablet](docs/TABLET.md): kiosk setup, Samsung settings, mounting
 - [Operations](docs/OPERATIONS.md): backup, when something is wrong

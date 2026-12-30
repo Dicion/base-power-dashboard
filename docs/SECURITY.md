@@ -25,6 +25,7 @@
     another device.
 - **IFTTT** is the only place anything is sent to, other than Base, its sign-in service
   and your charger, and only if you turn it on. It gets the event name, the charge and the backup time. Anyone with
-  your Webhooks key can set off your Applets.
+  your Webhooks key can set off your Applets, and so can anyone on your network with the
+  test buttons. Think of that before an Applet unlocks or opens anything.
 - Errors shown on the page never include addresses or tokens.
 - When asking for help, share `/api/health` and the log, not `config/` or `data/`.

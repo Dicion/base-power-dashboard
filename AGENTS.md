@@ -93,6 +93,18 @@ Before a commit, check that no token, email, street address or private IP is sta
 - Text is at its 12px minimum at 1280x800. A larger-text option has been offered but
   not asked for.
 
+## IFTTT facts that are easy to get wrong
+
+- Newer keys have a dot in them: `v2.` and then the rest. 0.7.0 refused those.
+- IFTTT shows the key at the end of an address, so people paste the whole thing.
+  `clean_key` takes the key out of it. Only the page does this, not the file or `IFTTT_KEY`.
+- "Receive a web request" uses `/with/key/`. The JSON trigger uses `/json/with/key/`, and
+  neither sets off the other.
+- A wrong event name is still answered with success. A wrong key gets 401.
+- The tests use a stand-in. With a real key, both test buttons ran real Applets on
+  30 December 2026. Never put a real key in a test, a picture or the docs.
+- Event names are in people's Applets. Changing one breaks them without a word.
+
 ## OpenEVSE facts that are easy to get wrong
 
 - `amp` is in milliamps, `power` in watts, temperatures in tenths of a degree C,

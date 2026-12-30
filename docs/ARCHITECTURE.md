@@ -6,6 +6,9 @@ and load nothing from the internet.
 
 ```text
 Base cloud -> providers/base.py -> collector.py -> database.py -> reports.py -> main.py -> browser
+                                      |
+                                      +-> ev_guard.py -> car charger
+                                      +-> ifttt.py -> IFTTT
 ```
 
 | File | Job |
@@ -53,6 +56,19 @@ and a login renewal. So `pace.py` decides how often to ask.
   up to that far apart still see every sample.
 
 Do not poll faster without a good reason.
+
+### Telling IFTTT
+
+After each reading `ifttt.py` compares the grid state with what IFTTT was last told.
+
+- Down, and it was not told: `base_on_battery` at once.
+- Up for 2 minutes, and it was last told battery: `base_on_grid`.
+- Unknown: nothing.
+
+It is a `POST` to `maker.ifttt.com/trigger/EVENT/with/key/KEY`, with `value1` to `value3`
+as JSON. A failure is tried again after 60 seconds, doubling to 15 minutes. A refused key
+waits the full 15 minutes. IFTTT accepts any event name, so success only means the key is
+right. A test does not change what it was last told.
 
 ## What is stored
 

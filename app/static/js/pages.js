@@ -833,7 +833,7 @@ function settingsTab(ctx) {
   fill(newsForm.el, h("h2", null, "IFTTT"), newsOn.el,
     h("p.note", null, "Sets off your IFTTT Applets when the house goes on battery and when the grid is back."),
     key.el, h("div.saving", null, newsForm.save, newsForm.message),
-    h("p.note", null, "To get the key, connect ", link("https://ifttt.com/maker_webhooks", "Webhooks"), " on IFTTT and open its Documentation. Then make Applets that start with \u201cReceive a web request\u201d and use these event names:"),
+    h("p.note", null, "To get the key, connect ", link("https://ifttt.com/maker_webhooks", "Webhooks"), " on IFTTT and open its Documentation. It is the part after /key/, but you can paste the whole address. Then make Applets that start with \u201cReceive a web request\u201d and use these event names:"),
     facts([["On battery", "base_on_battery"], ["Back on grid", "base_on_grid"]]),
     h("div.testers", null, testers), h("p.note", null, "A test runs whatever your Applets do."),
     lastSent, newsNote);

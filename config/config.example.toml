@@ -17,8 +17,8 @@ provider = "mock"
 # How often to ask Base for news while someone has the dashboard open, and during an
 # outage. 30 to 600. Each time is about three requests to Base, so please be gentle.
 poll_interval_seconds = 60
-# How often when nobody is looking. An outage, and pausing the car because of it, can
-# be noticed this much later. Up to 240 also catches every dip in voltage.
+# How often when nobody is looking. An outage can be noticed this much later, and so
+# can what depends on it: pausing the car and telling IFTTT. Up to 240 also catches every dip in voltage.
 # The System page can change both.
 background_poll_seconds = 240
 # Minute-by-minute detail is kept this long. Hourly and daily totals are kept forever.
@@ -57,7 +57,8 @@ miles_per_kwh = []
 # Tells IFTTT when the house goes on battery and when the grid is back, so it can set
 # off anything else. Also on the System page, under Settings.
 enabled = false
-# From IFTTT's Webhooks page. Anyone holding it can set off your Applets.
+# From IFTTT's Webhooks page: only the part after /key/, with any "v2." in front.
+# Anyone holding it can set off your Applets.
 key = ""
 
 [server]

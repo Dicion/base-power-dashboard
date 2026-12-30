@@ -10,7 +10,8 @@ minutes. `idle_return_seconds` in the config changes that.
 **Turn on slow mode** on the tablet: System, then Settings, under Polling rate. A screen that is
 always on otherwise looks like someone is always watching, and the dashboard asks Base
 for news four times as often, day and night. The numbers are then up to 4 minutes old
-instead of 1. If the tablet turns its screen off until someone walks up, you may not need
+instead of 1, and [automations](CONFIGURATION.md#polling-rate) can start that much later.
+If the tablet turns its screen off until someone walks up, you may not need
 it: check that the rate at the top right of another device in slow mode drops to 240s.
 
 ## Android
@@ -39,6 +40,7 @@ Never, and use Guided Access to keep it on that page.
   labels are for up close.
 - Its Wi-Fi access point needs backed-up power to keep working in an outage.
 - The dashboard has no login. If control buttons are on, anyone at the tablet can
-  operate the car charger.
+  operate the car charger. They can also change the settings and press the IFTTT test
+  buttons, which run your Applets for real.
 - An OLED screen can keep a faint image of a picture shown for months. Dim it at night,
   or choose an LCD tablet.

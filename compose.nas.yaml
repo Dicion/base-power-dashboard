@@ -14,7 +14,8 @@ services:
     environment:
       # Settings, for when config.toml is hard to reach. All optional. A blank one uses
       # config.toml, and one filled in here wins over it. More are in docs/CONFIGURATION.md
-      # The car charger is easier to set up on the dashboard: System, then Settings.
+      # The car charger and IFTTT are easier to set up on the dashboard: System, then
+      # Settings.
       SITE_NAME: ""
       # An OpenEVSE car charger. Off unless this is "true" and it has an address.
       OPENEVSE_ENABLED: ""
