@@ -4,6 +4,11 @@ A local web dashboard for a [Base Power](https://www.basepowercompany.com/) home
 battery. It runs in one small container, keeps its own history, and works on a
 wall tablet, a phone or a desktop. Home Assistant is not needed.
 
+### [Try the demo](https://base-power-dashboard-demo.onrender.com)
+
+Made-up data, and nothing to install. It sleeps when nobody is looking, so it **may take a
+minute to wake up**.
+
 It can show what your [car charger](#car-chargers) uses, apart from the house.
 
 It can also tell [IFTTT](docs/CONFIGURATION.md#ifttt) when the house goes on battery and when
@@ -12,7 +17,7 @@ the grid is back, to send you a message, switch things off, or anything else IFT
 Unofficial, and not affiliated with Base Power. It reads the same cloud service
 the Base phone app uses, which is undocumented and could change.
 
-![The overview page](images/01-overview.png)
+[![The overview page](images/01-overview.png)](https://base-power-dashboard-demo.onrender.com)
 
 | | |
 |---|---|

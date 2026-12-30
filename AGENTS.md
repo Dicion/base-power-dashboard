@@ -53,7 +53,8 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
   `docs/UPDATING.md`).
 - The dashboard has no login or PIN. That is the owner's choice: it is for a home network.
 - In a public demo (`PUBLIC_DEMO`) strangers share one copy. Only `/api/ev/control` may change
-  anything, and nothing may contact another service. `render.yaml` runs one on Render.
+  anything, and nothing may contact another service. `render.yaml` runs one on Render,
+  at https://base-power-dashboard-demo.onrender.com.
 - Never send a saved password or key to the page, or let one into a log or an error. The
   IFTTT key is part of its web address, so the text of an `httpx` error can contain it.
 - Any new setting needs a default, so an older `config.toml` keeps working, a name in

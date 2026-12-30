@@ -245,6 +245,8 @@ In `config.toml`, set `enabled` and `key` under `[ifttt]`, or use `IFTTT_ENABLED
 
 **Never use it for your own dashboard, and never put your own dashboard on the internet.**
 
+This project's own is at <https://base-power-dashboard-demo.onrender.com>.
+
 [render.yaml](../render.yaml) sets one up on [Render](https://render.com), whose free plan is
 enough. It sleeps after 15 minutes without visitors, and takes about a minute to wake. To make your
 own, open `https://render.com/deploy?repo=` followed by the address of your copy on GitHub.
