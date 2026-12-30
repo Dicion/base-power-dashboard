@@ -89,8 +89,9 @@ a { text-decoration: none; }
   gap: 0.35rem;
   padding: 1rem 0.5rem;
 }
-.rail .brand { height: 2.4rem; margin: 0 0.35rem 0.8rem; display: grid; place-items: center; }
+.rail .brand { flex: none; height: 2.4rem; min-height: 0; margin: 0.5rem 0.35rem 0; display: grid; place-items: center; }
 .rail .brand img { width: 100%; max-height: 100%; }
+.rail .version { min-height: 1.1rem; margin: -0.25rem 0 1rem; text-align: center; font-size: 0.8rem; line-height: 1.1rem; color: rgb(255 255 255 / 0.8); }
 .rail .brand span { font-weight: 800; font-size: 1.35rem; }
 .rail a {
   flex: 0 1 5.4rem;
@@ -397,7 +398,9 @@ tr.total td { font-weight: 650; border-bottom: 0; }
     gap: 0;
     padding: 0.3rem 0.2rem calc(0.3rem + env(safe-area-inset-bottom));
   }
-  .rail .brand { display: none; }
+  .rail .brand, .rail .version { display: none; }
+  .rate { text-align: right; }
+  .rate::after { content: attr(data-version); display: block; }
   .rail a { flex: 1 1 0; min-width: 0; min-height: 3.7rem; font-size: 0.72rem; gap: 0.15rem; }
   .rail a svg { width: 1.5rem; height: 1.5rem; }
   .top { flex-wrap: wrap; padding: 0.9rem 1rem 0.3rem; gap: 0.5rem 1rem; min-height: 0; }

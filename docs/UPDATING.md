@@ -5,7 +5,8 @@ dashboard records nothing while it restarts.
 
 ## Is there a new version?
 
-1. On the dashboard, open **System**. Your version is under **This dashboard**.
+1. Your version is under the logo at the top left, such as v0.6.1. On a phone it is at the
+   top right.
 2. Compare it with the newest number on the
    [versions page](https://github.com/Dicion/base-power-dashboard/pkgs/container/base-power-dashboard).
 
@@ -157,8 +158,8 @@ git pull
 
 1. **Reload the page on every device** that had it open, wall tablets included. An open
    page keeps running the old version until then.
-2. Open **System** and check that **Version** shows the new number.
-3. Look at **Where the data comes from** on the same page. Each source should have a green
+2. Check that the number under the logo is the new one.
+3. Open **System** and look at **Where the data comes from**. Each source should have a green
    dot within a minute or two.
 
 If the number did not change, the old image was used again. See the note under

@@ -50,10 +50,12 @@ const brand = h("a.brand", { href: "#overview", "aria-label": "Base Power, overv
 const logo = h("img", { alt: "Base Power", src: "/brand/logo.svg" });
 logo.addEventListener("error", () => logo.replaceWith(h("span", null, "Base")));
 brand.append(logo);
+// On every page, so that a screenshot of any of them shows the version.
+const version = h("div.version");
 function rail() {
   const shown = Object.entries(SECTIONS).filter(([key]) => key !== "ev" || summary?.ev);
-  if ($("rail").children.length === shown.length + 1) return;
-  fill($("rail"), brand, shown.map(([key, label]) => h("a", { href: `#${key}`, "data-key": key }, icon(key), label)));
+  if ($("rail").children.length === shown.length + 2) return;
+  fill($("rail"), brand, version, shown.map(([key, label]) => h("a", { href: `#${key}`, "data-key": key }, icon(key), label)));
   mark();
 }
 const mark = () => document.querySelectorAll("#rail a[data-key]").forEach((a) => {
@@ -135,7 +137,9 @@ function heading() {
 function status() {
   const now = Date.now() / 1000 + skew;
   $("clock").textContent = when(now, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  version.textContent = summary ? `v${summary.health.version}` : "";
   $("rate").textContent = summary ? `Polling Rate: ${summary.polling.rate}s` : "";
+  $("rate").dataset.version = version.textContent;
   const el = $("fresh");
   const error = summary?.health.sources.live.error;
   const age = summary?.live ? now - summary.live.ts : null;
