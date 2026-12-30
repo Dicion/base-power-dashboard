@@ -82,7 +82,9 @@ scroll. Side panels then scroll on their own, but anything else that does not fi
 with `clientHeight` on the panels; a glance at the screen is not enough.
 
 The pictures in `images/` are of the demo, taken with headless Chrome at 1920x1080 and
-double resolution. Only ever use demo data for them.
+double resolution, the tablet at 1280x800 and the phone at 412x892 and three times. Only ever
+use demo data for them. Turn the charger on in the config **before the first start**: the made-up
+day is only written once, and otherwise the car is missing from the house's total.
 
 The version is in `pyproject.toml` and `app/`; search for the old number.
 
