@@ -2,10 +2,16 @@
 
 Any tablet with a current browser works. Use it in landscape and full screen: the
 layout never scrolls in landscape, and on a short screen the browser's own bars can
-push the bottom of the side panels on the EV and System pages out of view.
+make the side panels on the EV and System pages scroll.
 
 Left alone on another page, the dashboard returns to the overview after three
 minutes. `idle_return_seconds` in the config changes that.
+
+**Turn on slow mode** on the tablet: System page, under Polling rate. A screen that is
+always on otherwise looks like someone is always watching, and the dashboard asks Base
+for news four times as often, day and night. The numbers are then up to 4 minutes old
+instead of 1. If the tablet turns its screen off until someone walks up, you may not need
+it: check that the rate at the top right of another device in slow mode drops to 240s.
 
 ## Android
 

@@ -405,7 +405,6 @@ class Reports:
             ),
             "days_kept": self.db.one("SELECT COUNT(*) n FROM days")["n"],
             "retention": self.config.history_retention_days,
-            "poll_seconds": self.config.poll_interval_seconds,
             "device": self.db.get("device", {}),
             "ev": self.db.get("ev_now", {}).get("info") if self.ev else None,
             "info": {

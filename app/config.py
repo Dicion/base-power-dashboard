@@ -36,6 +36,7 @@ ENVIRONMENT: dict[str, tuple[str, str, Callable[[str], Any]]] = {
     "TIMEZONE": ("display", "timezone", str),
     "IDLE_RETURN_SECONDS": ("display", "idle_return_seconds", int),
     "POLL_INTERVAL_SECONDS": ("collector", "poll_interval_seconds", int),
+    "BACKGROUND_POLL_SECONDS": ("collector", "background_poll_seconds", int),
     "HISTORY_RETENTION_DAYS": ("collector", "history_retention_days", int),
     "VOLTAGE_LOW": ("incidents", "voltage_low", float),
     "VOLTAGE_HIGH": ("incidents", "voltage_high", float),
@@ -94,6 +95,7 @@ class Config:
     database_path: str = "data/base-power.db"
     provider: str = "mock"
     poll_interval_seconds: int = 60
+    background_poll_seconds: int = 240
     history_retention_days: int = 365
     base_api_url: str = "https://dashboard.baseapis.net"
     base_address_id: str = ""
@@ -114,6 +116,8 @@ class Config:
     ev_control: bool = False
     ev_pause_on_battery: bool = False
     ev_miles_per_kwh: tuple[float, ...] = ()
+    # Names set outside the file, which a change to the file would not beat.
+    from_environment: tuple[str, ...] = ()
     path: Path = Path("config/config.toml")
 
     @classmethod
@@ -149,9 +153,13 @@ class Config:
             port=int(server.get("port", cls.port)),
             database_path=str(server.get("database_path", cls.database_path)),
             provider=str(collector.get("provider", cls.provider)),
-            poll_interval_seconds=max(
-                30, int(collector.get("poll_interval_seconds", cls.poll_interval_seconds))
+            poll_interval_seconds=int(
+                collector.get("poll_interval_seconds", cls.poll_interval_seconds)
             ),
+            background_poll_seconds=int(
+                collector.get("background_poll_seconds", cls.background_poll_seconds)
+            ),
+            from_environment=tuple(used),
             history_retention_days=int(
                 collector.get("history_retention_days", cls.history_retention_days)
             ),

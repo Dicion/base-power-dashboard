@@ -6,7 +6,7 @@ from contextlib import suppress
 from pathlib import Path
 
 
-def write_values(path: str | Path, updates: dict[tuple[str, str], str | bool]) -> None:
+def write_values(path: str | Path, updates: dict[tuple[str, str], str | bool | int]) -> None:
     config_path = Path(path)
     lines = config_path.read_text(encoding="utf-8-sig").splitlines()
     pending = dict(updates)
@@ -50,9 +50,11 @@ def write_values(path: str | Path, updates: dict[tuple[str, str], str | bool]) -
     os.replace(temporary, config_path)
 
 
-def _toml(value: str | bool) -> str:
+def _toml(value: str | bool | int) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
     escaped = value.replace("\\", "\\\\").replace('"', '\\"')
     return f'"{escaped}"'
 

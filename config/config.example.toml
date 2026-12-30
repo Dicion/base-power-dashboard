@@ -14,8 +14,13 @@ timezone = ""
 [collector]
 # "mock" shows made-up data and needs no account. Signing in sets "base".
 provider = "mock"
-# Base itself refreshes about once a minute, so faster gains nothing. Minimum 30.
+# How often to ask Base for news while someone has the dashboard open, and during an
+# outage. 30 to 600. Each time is about three requests to Base, so please be gentle.
 poll_interval_seconds = 60
+# How often when nobody is looking. An outage, and pausing the car because of it, can
+# be noticed this much later. Up to 240 also catches every dip in voltage.
+# The System page can change both.
+background_poll_seconds = 240
 # Minute-by-minute detail is kept this long. Hourly and daily totals are kept forever.
 history_retention_days = 365
 

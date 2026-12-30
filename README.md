@@ -75,9 +75,12 @@ compose file instead: see [Configuration](docs/CONFIGURATION.md#settings-without
 | Reports | Day, week, month or year, with spreadsheet downloads and printing |
 | System | Is the data fresh, what hardware is there, light or dark |
 
-Landscape screens from 900 by 520 up never scroll. Below about 750 high, the bottom
-of a side panel can be cut off, so use full screen on a tablet. Phones and portrait
-tablets scroll normally.
+Landscape screens from 900 by 520 up never scroll as a whole. Below about 750 high, a side
+panel may scroll on its own. Phones and portrait tablets scroll normally.
+
+It goes easy on Base: once a minute while someone is looking, every four minutes otherwise.
+Both can be changed on the System page. For a screen that is always on, turn on
+[slow mode](docs/CONFIGURATION.md#polling-rate) there.
 
 ## Moving or sharing it
 

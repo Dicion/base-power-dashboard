@@ -305,3 +305,31 @@ export function pagedTable({ columns, compact, footer, empty, onRow }) {
     },
   };
 }
+
+// A value nudged with two buttons, sent once the tapping stops.
+export function stepper(label, step) {
+  let pending = null, timer;
+  const value = h("strong", { "aria-live": "polite" });
+  const less = h("button.button", { type: "button", "aria-label": `Lower ${label.toLowerCase()}` }, "−");
+  const more = h("button.button", { type: "button", "aria-label": `Raise ${label.toLowerCase()}` }, "+");
+  let now, low, high, text, commit, disabled;
+  const paint = () => {
+    const v = pending ?? now;
+    value.textContent = text(v);
+    value.classList.toggle("waiting", pending !== null);
+    less.disabled = disabled || v <= low;
+    more.disabled = disabled || v >= high;
+  };
+  const nudge = (by) => () => {
+    pending = Math.min(high, Math.max(low, (pending ?? now) + by * step));
+    paint();
+    clearTimeout(timer);
+    timer = setTimeout(async () => { const v = pending; await commit(v); pending = null; paint(); }, 1200);
+  };
+  less.onclick = nudge(-1);
+  more.onclick = nudge(1);
+  return {
+    el: h("div.stepper", null, h("span", null, label), less, value, more),
+    set(options) { ({ now, low, high, text, commit, disabled = false } = options); paint(); },
+  };
+}

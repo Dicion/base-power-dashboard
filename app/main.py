@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Literal
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import __version__
 from .collector import Collector, describe
@@ -22,6 +22,7 @@ from .database import Database
 from .ev import EVLog
 from .ev_guard import Guard
 from .openevse import ControlError, MockCharger, OpenEVSE
+from .pace import FASTEST, SLOWEST
 from .providers import BasePowerProvider, MockProvider
 from .reports import FIELDS, RANGES, Reports
 
@@ -46,6 +47,11 @@ class Order(BaseModel):
 
 class Switch(BaseModel):
     on: bool
+
+
+class Rates(BaseModel):
+    active: int = Field(ge=FASTEST, le=SLOWEST)
+    background: int = Field(ge=FASTEST, le=SLOWEST)
 
 
 def make_app(config: Config) -> FastAPI:
@@ -76,6 +82,7 @@ def make_app(config: Config) -> FastAPI:
     reports = Reports(db, config, ev)
     guard = Guard(db, ev, charger, config.ev_pause_on_battery) if ev and config.ev_control else None
     collector = Collector(provider, db, config, charger, ev, guard)
+    rates_fixed = bool({"POLL_INTERVAL_SECONDS", "BACKGROUND_POLL_SECONDS"} & set(config.from_environment))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -99,7 +106,7 @@ def make_app(config: Config) -> FastAPI:
             "provider": config.provider,
             "version": __version__,
             "sources": {
-                name: {"ok_at": s["ok_at"], "error": s["error"], "every": s["every"]}
+                name: {"ok_at": s["ok_at"], "error": s["error"], "every": collector.every(name)}
                 for name, s in collector.sources.items()
             },
         }
@@ -115,9 +122,21 @@ def make_app(config: Config) -> FastAPI:
     def health() -> dict[str, Any]:
         return health_info()
 
-    @app.get("/api/summary")
+    async def watching(request: Request) -> None:
+        collector.pace.saw(
+            request.headers.get("X-Viewer", "")[:40],
+            slow=request.cookies.get("base_power_slow_mode") == "1",
+        )
+
+    @app.get("/api/summary", dependencies=[Depends(watching)])
     def summary() -> dict[str, Any]:
         data = reports.summary(health_info())
+        pace = collector.pace
+        data["polling"] = {
+            "rate": pace.rate(), "reason": pace.reason(),
+            "active": pace.active, "background": pace.background,
+            "fastest": FASTEST, "slowest": SLOWEST, "fixed": rates_fixed,
+        }
         if data["ev"]:
             data["ev"]["pause_on_battery"] = bool(guard and guard.enabled)
             data["ev"]["paused_for_battery"] = bool(guard and guard.held and data["ev"]["paused"])
@@ -174,12 +193,33 @@ def make_app(config: Config) -> FastAPI:
         guard.wake.set()
         return {"on": guard.enabled}
 
+    @app.post("/api/polling")
+    async def polling(rates: Rates, x_dashboard: str | None = Header(None)) -> dict[str, Any]:
+        _from_dashboard(x_dashboard)
+        if rates_fixed:
+            raise HTTPException(409, "These are set in the compose file. Change them there.")
+        pace = collector.pace
+        background = max(rates.active, rates.background)
+        try:
+            write_values(config.path, {
+                ("collector", "poll_interval_seconds"): rates.active,
+                ("collector", "background_poll_seconds"): background,
+            })
+        except OSError as exc:
+            raise HTTPException(500, "Could not save this to the config file") from exc
+        pace.set(rates.active, background)
+        pace.changed.set()
+        return {"active": pace.active, "background": pace.background}
+
     def _may_control(x_dashboard: str | None) -> None:
         _need_ev()
         if not config.ev_control:
             raise HTTPException(403, "Charger control is turned off in the config")
+        _from_dashboard(x_dashboard)
+
+    def _from_dashboard(x_dashboard: str | None) -> None:
         # Browsers will not let another website send this header, so a page someone
-        # on this network happens to visit cannot work the charger.
+        # on this network happens to visit cannot change anything here.
         if x_dashboard != "1":
             raise HTTPException(403, "Not from the dashboard")
 

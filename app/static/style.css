@@ -121,6 +121,8 @@ a { text-decoration: none; }
 .top h1 { font-size: 1.75rem; font-weight: 650; letter-spacing: -0.015em; line-height: 1.15; text-wrap: balance; }
 .top h1.alert { color: var(--alert); }
 .controls { margin-left: auto; display: flex; align-items: center; gap: 0.8rem; }
+.rate { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.controls:empty { margin-right: -1.5rem; }
 .clock { text-align: right; white-space: nowrap; }
 .clock strong { display: block; font-size: 1.45rem; font-weight: 600; line-height: 1.1; }
 .clock span { color: var(--muted); font-size: 0.9rem; }
@@ -240,7 +242,8 @@ a.flow:active { background: #26603a; }
 .detail .two { grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr); }
 .detail .halves { grid-template-columns: 1fr 1fr; }
 .detail .log { grid-template-columns: 1.75fr 1fr; }
-.side { justify-content: flex-start; gap: 0.3rem; }
+.side { justify-content: flex-start; gap: 0.3rem; overflow-y: auto; }
+.side > * { flex-shrink: 0; }
 .side h2 { margin-top: 1rem; }
 .side h2:first-child { margin-top: 0; }
 
@@ -305,6 +308,7 @@ a.flow:active { background: #26603a; }
 }
 .switch i { display: block; width: 2rem; height: 2rem; border-radius: 50%; background: var(--panel); transition: transform 150ms; }
 .switch[aria-checked="true"] { background: var(--ev); }
+.switch.plain[aria-checked="true"] { background: var(--green); }
 .switch[aria-checked="true"] i { transform: translateX(1.9rem); }
 .switch:disabled { opacity: 0.4; cursor: default; }
 

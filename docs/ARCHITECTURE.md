@@ -16,6 +16,7 @@ Base cloud -> providers/base.py -> collector.py -> database.py -> reports.py -> 
 | `database.py` | Storage, and `IncidentTracker`, which turns readings into incidents |
 | `reports.py` | Every number the pages show |
 | `battery.py` | Battery size and charge estimate |
+| `pace.py` | How often to ask Base, and how long to wait after a failure |
 | `openevse.py` | The car charger: reading, controlling, and a pretend one for the demo |
 | `ev.py` | Car readings, energy per hour, charges and charger events |
 | `ev_guard.py` | Pauses the car while the house is on battery |
@@ -25,13 +26,31 @@ Base cloud -> providers/base.py -> collector.py -> database.py -> reports.py -> 
 
 | Source | Every | Contents |
 |---|---|---|
-| live | 1 min, or 30 s when a car may need pausing | Power, backup time, state, grid voltage |
+| live | 60 s while someone is watching or the grid is down, else 240 s | Power, backup time, state, grid voltage |
 | usage | 15 min | Hourly energy and cost, quarter-hour power, grid support |
 | details | 6 h | Daily totals for a month, bill, plan, hardware, Wi-Fi |
 | charger | 20 s | Power, energy, temperature, state |
 
 On first run that gives 24 hours of power and about a month of daily totals.
 Voltage, battery power and outages are known only from the first run onward.
+
+### Going easy on Base
+
+Many homes may run this, and each live reading is about three requests: power, voltage
+and a login renewal. So `pace.py` decides how often to ask.
+
+- A page asks this server for news every 20 seconds while its screen is on. That counts
+  as watching. A page in slow mode sends a cookie and does not count.
+- When someone starts watching, a reading that is already due by the active rate is
+  taken at once.
+- An outage uses the active rate until 10 minutes after the grid is back.
+- After a failure the wait doubles each time, up to 15 minutes, with a random part so
+  that homes do not all return together. Opening a page does not shorten it. A lost
+  internet connection is retried within 3 minutes, as that costs Base nothing.
+- 240 seconds is not arbitrary. Base returns the last 5 minutes of voltage, so readings
+  up to that far apart still see every sample.
+
+Do not poll faster without a good reason.
 
 ## What is stored
 
@@ -69,5 +88,5 @@ charge estimate is never stored, so correcting the battery size corrects history
   charger loses power in between.
 - If the dashboard itself was off for 15 minutes or more, that is logged,
   because events may be missing.
-- Switch times are accurate to about a minute. An outage shorter than the gap
+- Switch times are accurate to the polling rate. An outage shorter than the gap
   between two polls can be missed.

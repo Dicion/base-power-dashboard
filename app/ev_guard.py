@@ -14,7 +14,7 @@ from .models import OUTAGE_STATES
 # Power often comes back and drops again. Wait for it to settle before resuming.
 SETTLE = 120
 # Older than this and a reading says nothing about now.
-GRID_FRESH = 600
+GRID_FRESH = 660
 CAR_FRESH = 120
 
 

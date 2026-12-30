@@ -16,5 +16,7 @@
     before every change and refuses anything above it.
   - Every change ends when the car is unplugged.
   - Other websites cannot press the buttons through your browser.
+- Anyone on your network can change the polling rate on the System page, between 30 and
+  600 seconds.
 - Errors shown on the page never include addresses or tokens.
 - When asking for help, share `/api/health` and the log, not `config/` or `data/`.

@@ -312,6 +312,9 @@ Two things worth doing in your router:
 - **Do not forward the port to the internet.** The dashboard has no login of its own.
   See [SECURITY.md](SECURITY.md).
 
+For a screen that stays on all day, also turn on **slow mode**: open System on that device
+and use the switch under Polling rate. It asks Base for news less often.
+
 ### Is it working?
 
 - **Demo data** is made up and includes an outage about nine hours ago. After you sign in

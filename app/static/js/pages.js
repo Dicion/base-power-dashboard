@@ -1,7 +1,7 @@
 import { BarChart, LineChart } from "./chart.js";
 import {
   INCIDENTS, ago, evDoing, evEntries, fill, icon, legendOf, logEntries, miles, parts, stackedPower, batteryDoing, clock, dateOf, dayName, dayTime, facts, h, hardware, iconPath, incidentLength, kw, kwh, money, num, pagedTable, s, segments, shortDay,
-  span, volts, when,
+  span, stepper, volts, when,
 } from "./ui.js";
 
 const RANGES = [["6h", "6 h"], ["24h", "24 h"], ["7d", "7 days"], ["30d", "30 days"], ["1y", "Year"]];
@@ -446,7 +446,7 @@ export function events(ctx) {
     const recent = incidents.filter((i) => (i.ended_at || Infinity) > since);
     fill(side, h("h2", null, "Last 30 days"), facts(Object.entries(INCIDENTS).filter(([type]) => car || !type.startsWith("ev_")).map(([type, [name, tone]]) =>
       [h("span", null, dot(tone), name), String(recent.filter((i) => i.type === type).length)])),
-    h("p.note", { style: "margin-top:.6rem" }, "Times are accurate to about a minute, the pace at which Base is checked."));
+    h("p.note", { style: "margin-top:.6rem" }, `Times are accurate to the polling rate: ${ctx.summary?.polling.active ?? 60} seconds with a page open, up to ${ctx.summary?.polling.background ?? 240} otherwise.`));
   };
   refresh();
   return { el: h("div.page.detail", null, panel(null, table.el), side), refresh };
@@ -608,33 +608,6 @@ export function ev(ctx) {
     show();
   }
 
-  // A value nudged with two buttons, sent once the tapping stops.
-  function stepper(label, step) {
-    let pending = null, timer;
-    const value = h("strong", { "aria-live": "polite" });
-    const less = h("button.button", { type: "button", "aria-label": `Lower ${label.toLowerCase()}` }, "−");
-    const more = h("button.button", { type: "button", "aria-label": `Raise ${label.toLowerCase()}` }, "+");
-    let now, low, high, text, commit;
-    const paint = () => {
-      const v = pending ?? now;
-      value.textContent = text(v);
-      value.classList.toggle("waiting", pending !== null);
-      less.disabled = v <= low;
-      more.disabled = v >= high;
-    };
-    const nudge = (by) => () => {
-      pending = Math.min(high, Math.max(low, (pending ?? now) + by * step));
-      paint();
-      clearTimeout(timer);
-      timer = setTimeout(async () => { const v = pending; await commit(v); pending = null; paint(); }, 1200);
-    };
-    less.onclick = nudge(-1);
-    more.onclick = nudge(1);
-    return {
-      el: h("div.stepper", null, h("span", null, label), less, value, more),
-      set(options) { ({ now, low, high, text, commit } = options); paint(); },
-    };
-  }
   const amps = stepper("Current", 1), limit = stepper("Stop after", 5);
   const main = h("button.button.main", { type: "button" });
   const panelOrders = h("div.orders", null, main, amps.el, limit.el);
@@ -703,7 +676,7 @@ const SOURCES = { live: ["Battery and power", "Charge, power, voltage"], usage: 
   charger: ["Car charger", "OpenEVSE on this network"] };
 
 export function system(ctx) {
-  const feeds = h("section.panel.side"), car = h("section.panel.side"), box = h("section.panel.side"), store = h("section.panel.side");
+  const feeds = h("section.panel.side"), car = h("section.panel.side"), pace = h("section.panel.side"), box = h("section.panel.side"), store = h("section.panel.side");
   let data;
   const toggle = h("button.switch", { type: "button", role: "switch", "aria-labelledby": "pause-label" }, h("i"));
   const trouble = h("p", { role: "alert", style: "color:var(--alert)" });
@@ -732,6 +705,38 @@ export function system(ctx) {
         ["Firmware", [info.wifi_firmware, info.firmware].filter(Boolean).join(", ") || "–"],
         ["Wi-Fi signal", info.wifi_dbm ? `${num(info.wifi_dbm, 0)} dBm` : "–"]]));
   }
+  const slow = h("button.switch.plain", { type: "button", role: "switch", "aria-labelledby": "slow-label" }, h("i"));
+  slow.addEventListener("click", async () => { await ctx.slow.set(!ctx.slow.get()); drawPace(); });
+  const active = stepper("Active", 30), background = stepper("Background", 30);
+  const paceTrouble = h("p", { role: "alert", style: "color:var(--alert)" });
+  async function setRates(rates) {
+    const { active, background } = ctx.summary.polling;
+    paceTrouble.textContent = "";
+    try {
+      await ctx.post("polling", { active, background, ...rates });
+    } catch (error) {
+      paceTrouble.textContent = error.message;
+    }
+    drawPace();
+  }
+  const WHY = { watched: "someone is watching", background: "running in the background", outage: "because of an outage" };
+  const pacePanel = [
+    h("h2", null, "Polling rate"),
+    h("div.setting", null, h("strong", { id: "slow-label" }, "Slow mode on this device"), slow),
+    h("p.note", null, "Lowers the polling rate to the background rate for long-term monitoring, such as on a wall tablet. This device remembers it."),
+    h("div.orders", null, active.el, background.el), paceTrouble,
+  ];
+  const paceNow = h("div"), paceNote = h("p.note");
+  fill(pace, ...pacePanel, paceNow, paceNote);
+  function drawPace() {
+    const p = ctx.summary.polling;
+    slow.setAttribute("aria-checked", String(ctx.slow.get()));
+    const text = (v) => `${v}s`;
+    active.set({ now: p.active, low: p.fastest, high: p.slowest, text, disabled: p.fixed, commit: (v) => setRates({ active: v }) });
+    background.set({ now: p.background, low: p.active, high: p.slowest, text, disabled: p.fixed, commit: (v) => setRates({ background: v }) });
+    fill(paceNow, facts([["Right now", `${p.rate}s, ${WHY[p.reason]}`]]));
+    paceNote.textContent = `${p.fixed ? "These rates are set in the compose file. " : ""}Active is used while a page is open, and during an outage. In the background, a switch to battery can be noticed up to ${p.background} seconds late. That delays anything it triggers, such as pausing the car, and a shorter outage may not be logged.`;
+  }
   const theme = segments([["auto", "Match device"], ["light", "Light"], ["dark", "Dark"]], ctx.theme.get(), ctx.theme.set, "Appearance");
   function draw() {
     const d = ctx.summary;
@@ -747,6 +752,7 @@ export function system(ctx) {
       }),
       h("p.note", { style: "margin-top:auto" }, "This dashboard only reads from Base. It has no way to control the battery. During an outage it needs your internet connection to stay up to date."));
     if (d.ev) drawCar(d.ev);
+    drawPace();
     const { info, device } = data;
     const wifi = (info.wifi_networks || []).find((n) => n.ssid === device.wifi?.ssid) || {};
     fill(box, h("h2", null, "Battery hardware"), facts([
@@ -766,5 +772,5 @@ export function system(ctx) {
   }
   const refresh = async () => { data = await ctx.get("system"); draw(); };
   refresh();
-  return { el: h("div.page.system", null, ctx.summary?.ev ? h("div.stack.feeds", null, feeds, car) : feeds, box, store), update: draw, refresh };
+  return { el: h("div.page.system", null, ctx.summary?.ev ? h("div.stack.feeds", null, feeds, car) : feeds, h("div.stack.feeds", null, box, pace), store), update: draw, refresh };
 }

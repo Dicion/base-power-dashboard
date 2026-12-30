@@ -6,13 +6,15 @@ const SECTIONS = {
   energy: "Energy", ev: "EV", events: "Events", reports: "Reports", system: "System",
 };
 const REFRESH = 20000;
-const STALE = 600;
 const $ = (id) => document.getElementById(id);
 
 let page, current, summary, failed = false, skew = 0;
 
+// Tells the server apart one open page from another. New each time, and means nothing.
+const viewer = Math.random().toString(36).slice(2);
+
 const get = async (path) => {
-  const response = await fetch(`/api/${path}`, { signal: AbortSignal.timeout?.(10000) });
+  const response = await fetch(`/api/${path}`, { headers: { "X-Viewer": viewer }, signal: AbortSignal.timeout?.(10000) });
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
   return response.json();
 };
@@ -30,6 +32,17 @@ const theme = {
 };
 dark.addEventListener("change", theme.apply);
 theme.apply();
+
+// In slow mode this device does not count as someone watching, so the server keeps
+// to the background rate. A cookie, so the server sees it. Its name is long because
+// everything served from one address shares its cookies, whatever the port.
+const slow = {
+  get: () => /(^|; )base_power_slow_mode=1/.test(document.cookie),
+  async set(on) { slow.write(on); await refresh(); },
+  write(on) { document.cookie = `base_power_slow_mode=${on ? 1 : 0}; Max-Age=${on ? 34560000 : 0}; Path=/; SameSite=Lax`; },
+};
+// Browsers forget a cookie after 400 days, so start the count again each time.
+if (slow.get()) slow.write(true);
 
 // -- navigation ---------------------------------------------------------------
 
@@ -56,14 +69,14 @@ function route() {
   $("controls").replaceChildren();
   const quiet = (promise) => promise?.catch?.(() => { failed = true; status(); });
   page = pages[name]({
-    controls: $("controls"), theme,
+    controls: $("controls"), theme, slow,
     get summary() { return summary; },
     async post(path, body) {
       const response = await fetch(`/api/${path}`, {
         method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", "X-Dashboard": "1" },
       });
       const answer = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(typeof answer.detail === "string" ? answer.detail : "The charger did not accept that");
+      if (!response.ok) throw new Error(typeof answer.detail === "string" ? answer.detail : "That was not accepted");
       await refresh();
     },
     // A page that is no longer showing must not hear about a late answer.
@@ -78,10 +91,13 @@ function route() {
 
 // -- the sentence at the top --------------------------------------------------
 
+// Old enough to worry about: well past when the next reading was due.
+const stale = (d) => Math.max(600, 2 * d.polling.rate);
+
 function sentence(d) {
   const live = d.live;
   if (!live) return [d.health.sources.live.error || "Waiting for the first reading from Base", false];
-  if (d.now - live.ts > STALE) return [`No new reading for ${span(d.now - live.ts)}. This is the last known state.`, true];
+  if (d.now - live.ts > stale(d)) return [`No new reading for ${span(d.now - live.ts)}. This is the last known state.`, true];
   const left = span(live.backup_h * 3600);
   const car = d.ev?.charging;
   if (car && live.state === "offGridOutage") return [`The grid is down and the car is charging from the battery. About ${left} left at this rate.`, true];
@@ -119,10 +135,11 @@ function heading() {
 function status() {
   const now = Date.now() / 1000 + skew;
   $("clock").textContent = when(now, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  $("rate").textContent = summary ? `Polling Rate: ${summary.polling.rate}s` : "";
   const el = $("fresh");
   const error = summary?.health.sources.live.error;
   const age = summary?.live ? now - summary.live.ts : null;
-  el.className = failed || error || age > STALE ? "bad" : "";
+  el.className = failed || error || (age !== null && age > stale(summary)) ? "bad" : "";
   el.textContent = failed ? "Lost contact with the dashboard server"
     : error || (age === null ? "Starting up" : `${summary.site.demo ? "Demo data, u" : "U"}pdated ${ago(age)}`);
 }
@@ -141,6 +158,16 @@ async function refresh() {
     failed = true;
   }
   status();
+  catchUp();
+}
+
+// Opening the page makes the server ask Base right away. Look again once it has.
+let caughtUp = 0;
+function catchUp() {
+  const { live, now, polling, health } = summary || {};
+  if (failed || !live || health.sources.live.error || now - live.ts < polling.rate * 1.1 || Date.now() - caughtUp < 15000) return;
+  caughtUp = Date.now();
+  setTimeout(refresh, 3000);
 }
 
 // A wall tablet left on a detail page drifts back to the overview.
@@ -157,9 +184,10 @@ route();
 setInterval(status, 1000);
 let beat = 0;
 setInterval(async () => {
-  await refresh();
+  // With the screen off nobody is watching, so do not say so.
+  if (!document.hidden) await refresh();
   beat += 1;
-  if (beat % 3 === 0) page.quiet?.(page.refresh?.());
+  if (!document.hidden && beat % 3 === 0) page.quiet?.(page.refresh?.());
   const idle = summary?.site.idle_return;
   if (idle && current !== "overview" && Date.now() - touched > idle * 1000) location.hash = "overview";
 }, REFRESH);

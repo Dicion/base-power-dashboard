@@ -22,6 +22,7 @@ that is blank or missing is ignored. The container's log lists the ones in use.
 | `TIMEZONE` | `timezone` | `America/Chicago` |
 | `IDLE_RETURN_SECONDS` | `idle_return_seconds` | `180` |
 | `POLL_INTERVAL_SECONDS` | `poll_interval_seconds` | `60` |
+| `BACKGROUND_POLL_SECONDS` | `background_poll_seconds` | `240` |
 | `HISTORY_RETENTION_DAYS` | `history_retention_days` | `365` |
 | `VOLTAGE_LOW`, `VOLTAGE_HIGH` | `voltage_low`, `voltage_high` | `228` |
 | `BATTERY_CAPACITY_KWH` | `capacity_kwh` | `39.2` |
@@ -34,6 +35,36 @@ that is blank or missing is ignored. The container's log lists the ones in use.
 Two things are set elsewhere. Sign in with `python -m app.login` in the container's
 terminal, because Base replaces the login from time to time and the dashboard has to save
 the new one. Pausing the car during an outage is the switch on the System page.
+
+## Polling rate
+
+How often the dashboard asks Base for news. The rate in use is always shown at the top
+right, and the System page changes both.
+
+| Rate | Used | Normally |
+|---|---|---|
+| Active, `poll_interval_seconds` | While a page is open with its screen on, and during an outage | 60 seconds |
+| Background, `background_poll_seconds` | The rest of the time | 240 seconds |
+
+Both can be 30 to 600 seconds. Opening a page brings fresh numbers right away. If either
+is set in the compose file, change it there; the System page shows them but cannot
+change them.
+
+**Slow mode** is a switch on the System page for one device. That device then does not
+count as someone watching, so the background rate stays in use. Turn it on for a screen
+that is always on. The browser remembers it in a cookie, so clearing cookies turns it off.
+While another device is watching, or the grid is down, the active rate is used anyway.
+
+What a slower rate costs:
+
+- A switch to battery is noticed later, and so is anything it triggers, such as pausing
+  the car. The time in the log is off by as much.
+- An outage shorter than the rate may not be logged as a switch to battery.
+- Above 240 seconds, a brief dip in voltage can be missed.
+- Energy and cost totals are not affected. Base adds those up itself.
+
+Please do not lower these without a reason. Base's service was not made for this, and
+every home running the dashboard adds to its load.
 
 ## Login
 
@@ -84,7 +115,8 @@ docker exec base-power-dashboard python -m app.ev_add 2026-11-07T22:00 2026-11-0
 With `pause_on_battery` on, the car is paused when Base reports the house has gone
 to battery, and resumed once the grid has been back for 2 minutes.
 
-- It takes up to about a minute and a half to notice.
+- It takes up to about the polling rate to notice: 240 seconds normally, 60 with a page
+  open. A car charging at 6 kW uses about 0.4 kWh in 240 seconds.
 - It only ends pauses it made. A car you paused yourself stays paused.
 - "Charge anyway" on the EV page overrules it until the grid is back.
 - **It needs your internet connection**, because the news that the grid is down

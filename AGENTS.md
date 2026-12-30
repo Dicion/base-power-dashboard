@@ -28,6 +28,8 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
 
 ## Things that must stay true
 
+- Go easy on Base. Thousands of homes may run this. The rates and the waiting after a
+  failure are in `app/pace.py`, and the reasons in `docs/ARCHITECTURE.md`.
 - Base is read-only. Do not add calls to the allowlist that change anything.
 - The dashboard must never raise the car's current above the charger's own limit. An
   OpenEVSE override can, so the limit is read fresh before every change.
@@ -59,7 +61,8 @@ Browsers left open may need a reload to pick up new pages.
 After a layout change, look at every page (`#overview`, `#power`, `#battery`,
 `#grid`, `#energy`, `#ev`, `#events`, `#reports`, `#system`) at 1920x1080,
 1280x800, 1024x768 and a phone size. Above 900x520 in landscape the page cannot
-scroll, so whatever does not fit is **silently cut off**. Compare `scrollHeight`
+scroll. Side panels then scroll on their own, but anything else that does not fit is
+**silently cut off**. Compare `scrollHeight`
 with `clientHeight` on the panels; a glance at the screen is not enough.
 
 The pictures in `images/` are of the demo, taken with headless Chrome at 1920x1080 and
@@ -77,18 +80,6 @@ Before a commit, check that no token, email, street address or private IP is sta
 
 ## Known issues
 
-- **Side panels are cut off on short landscape screens**, such as a tablet with the
-  browser's bars showing. Measured overflow, in pixels:
-
-  | Viewport | EV page, side panel | System page, EV section |
-  |---|---|---|
-  | 1280x680 | 63 | 53 |
-  | 1138x711 | 32 | 22 |
-  | 1097x686 | 57 | 62 |
-
-  Every page is clean at 1280x800, 1280x752 and 1463x914. The likely fix is a
-  `max-height` media query in `app/static/style.css` that tightens `.side`, `.facts`,
-  `.car`, `.orders` and `.system .feeds`.
 - Text is at its 12px minimum at 1280x800. A larger-text option has been offered but
   not asked for.
 

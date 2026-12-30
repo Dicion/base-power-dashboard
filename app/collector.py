@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import random
 import time
 from typing import Any
 
@@ -12,10 +13,12 @@ from .config import Config
 from .database import Database, IncidentTracker
 from .ev import EVLog
 from .ev_guard import Guard
+from .models import OUTAGE_STATES
+from .pace import Pace, retry_after
 
 USAGE_EVERY = 900
 DETAILS_EVERY = 6 * 3600
-RETRY_AFTER = 300
+RETRY_FIRST = 60
 CHARGER_EVERY = 20
 
 
@@ -31,15 +34,16 @@ class Collector:
         self.ev = ev
         self.guard = guard
         self.tracker = IncidentTracker(db, config.voltage_low, config.voltage_high)
+        self.pace = Pace(config.poll_interval_seconds, config.background_poll_seconds)
         every = {
-            "live": config.poll_interval_seconds,
+            "live": self.pace.background,
             "usage": USAGE_EVERY,
             "details": DETAILS_EVERY,
         }
         if charger:
             every["charger"] = CHARGER_EVERY
         self.sources: dict[str, dict[str, Any]] = {
-            name: {"every": seconds, "ok_at": None, "error": None, "lock": asyncio.Lock()}
+            name: {"every": seconds, "ok_at": None, "error": None, "failures": 0, "lock": asyncio.Lock()}
             for name, seconds in every.items()
         }
         self._tasks: list[asyncio.Task] = []
@@ -79,7 +83,29 @@ class Collector:
 
     async def _run(self, name: str) -> None:
         while True:
-            await asyncio.sleep(await self.poll(name))
+            began = time.monotonic()
+            wait = await self.poll(name)
+            if name == "live" and not self.sources[name]["failures"]:
+                await self._until_due(began)
+            else:
+                await asyncio.sleep(wait)
+
+    async def _until_due(self, began: float) -> None:
+        """Wait for the next reading, sooner if someone starts watching meanwhile."""
+        # Slightly uneven, so that many dashboards do not fall into step.
+        uneven = random.uniform(0.97, 1.03)
+        while True:
+            self.pace.changed.clear()
+            left = began + self.pace.rate() * uneven - time.monotonic()
+            if left <= 0:
+                return
+            try:
+                await asyncio.wait_for(self.pace.changed.wait(), left)
+            except TimeoutError:
+                pass
+
+    def every(self, name: str) -> int:
+        return self.pace.rate() if name == "live" else self.sources[name]["every"]
 
     async def poll(self, name: str) -> float:
         """Read one source now. Returns how long to wait before the next time."""
@@ -89,9 +115,10 @@ class Collector:
                 await getattr(self, f"_{name}")()
                 if self.guard and name in ("live", "charger"):
                     self.guard.wake.set()
-                source["ok_at"], source["error"] = int(time.time()), None
-                return source["every"]
+                source["ok_at"], source["error"], source["failures"] = int(time.time()), None, 0
+                return self.every(name)
             except Exception as exc:
+                source["failures"] += 1
                 source["error"] = describe(exc, "The charger" if name == "charger" else "Base")
                 logging.warning("%s poll failed: %s", name, source["error"])
                 if not isinstance(exc, (httpx.HTTPError, AuthenticationError)):
@@ -100,7 +127,8 @@ class Collector:
                     self.tracker.poll_failed(int(time.time()))
                 elif name == "charger":
                     self.tracker.charger_failed(int(time.time()))
-                return min(source["every"], RETRY_AFTER)
+                    return source["every"]
+                return retry_after(exc, source["failures"], RETRY_FIRST)
 
     async def _charger(self) -> None:
         reading = await self.charger.fetch()
@@ -122,11 +150,8 @@ class Collector:
         reading = await self.provider.fetch_live()
         self.db.save_readings([reading])
         self.tracker.observe(reading)
-        if self.guard:
-            # A charging car on battery is worth noticing sooner.
-            busy = self.guard.enabled and self.ev.latest().get("connected")
-            normal = self.config.poll_interval_seconds
-            self.sources["live"]["every"] = min(30, normal) if busy else normal
+        if reading.state in OUTAGE_STATES:
+            self.pace.outage()
         self.db.put("device", {"wifi": reading.wifi, "generator": reading.generator})
 
     async def _usage(self) -> None:
