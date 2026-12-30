@@ -18,8 +18,10 @@ class MockCharger(Charger):
     every = 20
     MAX_AMPS = 32
 
-    def __init__(self) -> None:
+    def __init__(self, forget_after: float | None = None) -> None:
         super().__init__(Login())
+        # In a public demo, so that one visitor's clicks do not stay for the next.
+        self.forget_after, self.touched = forget_after, 0.0
         self.started = int(time.time()) - 5400
         self.paused = False
         self.amps: int | None = None
@@ -81,6 +83,8 @@ class MockCharger(Charger):
 
     async def fetch(self) -> ChargerReading:
         now = time.time()
+        if self.forget_after and now - self.touched > self.forget_after:
+            self.paused, self.amps, self.limit = False, None, None
         if not self.paused and (self.limit is None or self.energy < self.limit):
             self.energy += (now - self.at) / 3600 * (self.amps or self.MAX_AMPS) * 0.2166
         self.at = now
@@ -88,6 +92,7 @@ class MockCharger(Charger):
 
     async def control(self, action: str, value: float | None = None) -> None:
         await self.fetch()
+        self.touched = time.time()
         if action in ("pause", "resume"):
             self.paused = action == "pause"
         elif action == "current":

@@ -26,6 +26,7 @@ that is blank or missing is ignored. The container's log lists the ones in use.
 | Name | In `config.toml` | Example |
 |---|---|---|
 | `SITE_NAME` | `site_name` | `My house` |
+| `PUBLIC_DEMO` | `public_demo` under `[server]` | See [A public demo](#a-public-demo) |
 | `THEME` | `theme` | `dark` |
 | `TIMEZONE` | `timezone` | `America/Chicago` |
 | `IDLE_RETURN_SECONDS` | `idle_return_seconds` | `180` |
@@ -232,6 +233,21 @@ cannot tell. The Applet's activity on IFTTT shows whether it ran.
 
 In `config.toml`, set `enabled` and `key` under `[ifttt]`, or use `IFTTT_ENABLED` and
 `IFTTT_KEY` in the compose file. There, give only the key, not the whole address.
+
+## A public demo
+
+`PUBLIC_DEMO=true` in the environment makes a copy that is safe for strangers to open:
+
+- Made-up data only, whatever else is set. It never contacts Base, a charger or IFTTT.
+- Everything can be clicked, but no setting is saved. People can pause the pretend car, and that is
+  undone after 5 minutes.
+- It starts over every 12 hours, and links to the project at the top right.
+
+**Never use it for your own dashboard, and never put your own dashboard on the internet.**
+
+[render.yaml](../render.yaml) sets one up on [Render](https://render.com), whose free plan is
+enough. It sleeps after 15 minutes without visitors, and takes about a minute to wake. To make your
+own, open `https://render.com/deploy?repo=` followed by the address of your copy on GitHub.
 
 ## Voltage band
 

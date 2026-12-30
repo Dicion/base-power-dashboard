@@ -12,7 +12,7 @@ from typing import Any, AsyncIterator, Literal
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -46,6 +46,9 @@ EXPORTS = {
     "incidents": ("type", "started", "ended", "minutes", "worst_value"),
 }
 
+# Seconds before a public demo undoes what a visitor did to the pretend car.
+FORGET_AFTER = 300
+
 
 class Order(BaseModel):
     action: Literal["pause", "resume", "current", "limit", "clear_limit"]
@@ -71,7 +74,11 @@ def make_app(config: Config) -> FastAPI:
     if config.provider == "mock":
         # Demo data never shares a file with real history.
         db_path = db_path.with_name("demo.db")
-        charger = MockCharger() if config.ev_enabled else None
+        if config.public_demo:
+            # The made-up day ends now, so start with a new one each time.
+            for name in (db_path, db_path.with_name("demo.db-journal")):
+                name.unlink(missing_ok=True)
+        charger = MockCharger(FORGET_AFTER if config.public_demo else None) if config.ev_enabled else None
         provider: Any = MockProvider(charger)
     elif config.provider == "base":
         provider = BasePowerProvider(
@@ -131,6 +138,14 @@ def make_app(config: Config) -> FastAPI:
         response = await call_next(request)
         response.headers.setdefault("Cache-Control", "no-cache")
         return response
+
+    if config.public_demo:
+        @app.middleware("http")
+        async def nothing_is_saved(request, call_next):
+            # Strangers share this copy. All they may change is the pretend car.
+            if request.method not in ("GET", "HEAD") and request.url.path != "/api/ev/control":
+                return JSONResponse({"detail": "This is a public demo, so nothing is saved"}, 403)
+            return await call_next(request)
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
@@ -199,6 +214,8 @@ def make_app(config: Config) -> FastAPI:
                      None if order.value is None else f"{order.value:g}")
             await asyncio.sleep(charger.settles)
             await collector.poll("charger")
+            if config.provider == "mock":
+                await collector.poll("live")
             return {"ev": reports.ev_now(int(time.time()))}
 
     @app.post("/api/ev/pause-on-battery")

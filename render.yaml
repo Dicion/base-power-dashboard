@@ -1,0 +1,21 @@
+# The public demo, on render.com. See "A public demo" in docs/CONFIGURATION.md.
+services:
+  - type: web
+    name: base-power-dashboard-demo
+    runtime: docker
+    plan: free
+    region: ohio
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - app/**
+        - config/config.example.toml
+        - Dockerfile
+        - pyproject.toml
+        - render.yaml
+    envVars:
+      - key: PUBLIC_DEMO
+        value: "true"
+      - key: PORT
+        value: "8080"

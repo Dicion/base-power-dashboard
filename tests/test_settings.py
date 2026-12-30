@@ -234,6 +234,51 @@ def test_settings_from_the_compose_file_are_locked(tmp_path, monkeypatch):
     assert _with(app, work) == (["address"], ["key"], 422, 200)
 
 
+def test_a_public_demo_keeps_nothing_and_shows_nothing_of_anyones(tmp_path, monkeypatch):
+    (tmp_path / "config.toml").write_text(
+        '[collector]\nprovider = "base"\n[base]\nclient_token = "secret1"\nemail = "me@example.com"\n'
+        f'[ifttt]\nenabled = true\nkey = "{KEY}"\n[charger]\nenabled = true\naddress = "192.0.2.1"\npassword = "secret2"\n'
+        f'[server]\ndatabase_path = "{tmp_path / "x.db"}"\n')
+    monkeypatch.setenv("PUBLIC_DEMO", "true")
+    config = Config.load(tmp_path / "config.toml")
+    before = (tmp_path / "config.toml").read_text()
+
+    async def work(client):
+        post = lambda path, body: client.post(f"/api/{path}", json=body, headers=OURS)
+        for path, body in (("settings/ev", {"enabled": False}), ("settings/ifttt", {"key": KEY}),
+                           ("ifttt/test", {"event": "grid"}), ("polling", {"active": 30, "background": 30}),
+                           ("ev/pause-on-battery", {"on": False})):
+            refused = await post(path, body)
+            assert (refused.status_code, refused.json()["detail"]) == (403, "This is a public demo, so nothing is saved")
+        shown = (await client.get("/api/summary")).json()
+        everything = "".join([(await client.get(f"/api/{p}")).text for p in ("settings", "summary", "system", "health")])
+        assert shown["site"]["public"] and shown["ev"]["charging"]
+        assert not any(word in everything for word in ("secret1", "secret2", KEY, "me@example.com", "192.0.2.1"))
+        assert (await post("ev/control", {"action": "pause"})).json()["ev"]["paused"]
+        return True
+
+    assert config.provider == "mock"
+    assert _with(make_app(config), work)
+    assert (tmp_path / "config.toml").read_text() == before
+
+
+def test_a_visitors_clicks_are_undone(monkeypatch):
+    from app.chargers import MockCharger
+
+    clock = [1_800_000_000.0]
+    monkeypatch.setattr("app.chargers.demo.time.time", lambda: clock[0])
+    car = MockCharger(forget_after=300)
+
+    async def work():
+        await car.control("pause")
+        clock[0] += 200
+        early = (await car.fetch()).paused
+        clock[0] += 200
+        return early, (await car.fetch()).paused
+
+    assert asyncio.run(work()) == (True, False)
+
+
 def test_changing_the_model(tmp_path):
     async def work(client):
         post = lambda body, path="settings/ev": client.post(f"/api/{path}", json=body, headers=OURS)

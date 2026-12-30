@@ -189,6 +189,7 @@ class Reports:
                 "idle_return": self.config.idle_return_seconds,
                 "has_solar": bool(info.get("has_solar")),
                 "demo": self.config.provider == "mock",
+                "public": self.config.public_demo,
             },
             "live": self.live(),
             "capacity": self.capacity,

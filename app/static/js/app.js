@@ -142,6 +142,11 @@ function status() {
   $("rate").textContent = summary ? `Polling Rate: ${summary.polling.rate}s` : "";
   $("rate").dataset.version = version.textContent;
   const el = $("fresh");
+  if (summary?.site.public && !failed) {
+    if (!el.querySelector("a")) fill(el, "Public demo. ", h("a.link", { href: "https://github.com/Dicion/base-power-dashboard", target: "_blank" }, "Get it on GitHub"));
+    el.className = "";
+    return;
+  }
   const error = summary?.health.sources.live.error;
   const age = summary?.live ? now - summary.live.ts : null;
   el.className = failed || error || (age !== null && age > stale(summary)) ? "bad" : "";

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
@@ -34,6 +34,7 @@ _EXPECTED = {_yes_or_no: "Use true or false.", int: "Use a whole number.", float
 # The OPENEVSE_ names are from before other chargers. They still work, and a CHARGER_
 # name beats one, so those come later.
 ENVIRONMENT: dict[str, tuple[str, str, Callable[[str], Any]]] = {
+    "PUBLIC_DEMO": ("server", "public_demo", _yes_or_no),
     "SITE_NAME": ("display", "site_name", str),
     "THEME": ("display", "theme", str),
     "TIMEZONE": ("display", "timezone", str),
@@ -78,6 +79,16 @@ def apply_environment(values: dict[str, Any], environment: Mapping[str, str]) ->
     return used
 
 
+# For a copy strangers can open. Whatever else is set, it has made-up data, a pretend car
+# to click on, and nothing of anyone's.
+PUBLIC_DEMO: dict[str, Any] = {
+    "provider": "mock", "base_address_id": "", "base_email": "", "base_client_token": "", "base_session_id": "",
+    "ev_enabled": True, "ev_model": "openevse", "ev_address": "192.168.1.50", "ev_username": "", "ev_password": "",
+    "ev_serial": "", "ev_control": True, "ev_pause_on_battery": True, "ev_miles_per_kwh": (2.5, 3.5),
+    "ifttt_enabled": False, "ifttt_key": "",
+}
+
+
 class ConfigError(Exception):
     """Something the user can fix. The message says how."""
 
@@ -107,6 +118,7 @@ class Config:
     port: int = 8080
     database_path: str = "data/base-power.db"
     provider: str = "mock"
+    public_demo: bool = False
     poll_interval_seconds: int = 60
     background_poll_seconds: int = 240
     history_retention_days: int = 365
@@ -171,7 +183,7 @@ class Config:
             raise ConfigError(f"Unknown charger model \"{ev['model']}\". Use one of: {', '.join(MODELS)}.")
         ifttt = values.get("ifttt", {})
         miles = ev.get("miles_per_kwh", [])
-        return cls(
+        config = cls(
             host=str(server.get("host", cls.host)),
             port=int(server.get("port", cls.port)),
             database_path=str(server.get("database_path", cls.database_path)),
@@ -215,4 +227,8 @@ class Config:
             ifttt_key=str(ifttt.get("key", "")),
             path=config_path.resolve(),
         )
+        if server.get("public_demo", False) is True:
+            print("Public demo: made-up data only, and nothing is saved", flush=True)
+            return replace(config, public_demo=True, **PUBLIC_DEMO)
+        return config
 

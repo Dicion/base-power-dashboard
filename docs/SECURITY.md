@@ -2,7 +2,8 @@
 
 - **There is no login on the dashboard.** Anyone on your network who can reach
   the port can see your energy use, bill and Wi-Fi name. Do not forward the port
-  to the internet. For remote access use a VPN such as WireGuard or Tailscale.
+  to the internet. For remote access use a VPN such as WireGuard or Tailscale. The one
+  exception is a [public demo](CONFIGURATION.md#a-public-demo), which has nothing of yours.
 - **`config/config.toml` is your Base login.** Anyone holding it can act as you
   with Base. It also holds your IFTTT key and charger password, if you use those. For
   Emporia and Wallbox that is the password of your account with them. The scripts keep it readable only by you, and git ignores
