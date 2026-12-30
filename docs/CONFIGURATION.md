@@ -147,8 +147,8 @@ dashboard tells it when the house goes on battery and when the grid is back.
 
 1. On IFTTT, connect [Webhooks](https://ifttt.com/maker_webhooks), then open its
    **Documentation**. Your key is at the top.
-2. On the dashboard, open System, then Settings. Paste the key under **IFTTT** and turn on
-   **Tell IFTTT**.
+2. On the dashboard, open System, then Settings. Paste the key under **IFTTT**, or the
+   whole address that ends in it, and turn on **Tell IFTTT**.
 3. On IFTTT, create an Applet. For **If This** choose Webhooks, **Receive a web request**,
    and type one of these event names exactly. For **Then That** choose anything you like.
 

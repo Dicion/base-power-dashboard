@@ -117,6 +117,11 @@ def test_the_key_is_never_in_an_error_or_the_log(house, status, caplog):
 
 def test_key_can_be_pasted_as_the_address_ifttt_shows():
     assert clean_key(f" https://maker.ifttt.com/use/{KEY}/ ") == KEY
+    newer = "v2.abcDEF_123-secret"
+    assert clean_key(newer) == newer
+    assert clean_key(f"https://maker.ifttt.com/trigger/{{event}}/with/key/{newer}") == newer
+    with pytest.raises(ValueError):
+        clean_key("https://maker.ifttt.com/")
     for bad in ("", "short", "two words here", "a?b=cdefghij"):
         with pytest.raises(ValueError):
             clean_key(bad)

@@ -29,7 +29,8 @@ class BadKey(SendError):
 def clean_key(text: str) -> str:
     """The key, from the key itself or from the address IFTTT shows it in."""
     key = text.strip().rstrip("/").rsplit("/", 1)[-1]
-    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", key):
+    # Newer keys have a dot in them, "v2." and then the rest. So does IFTTT's own address.
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]{7,255}", key) or key.lower().endswith("ifttt.com"):
         raise ValueError("That does not look like a Webhooks key. Copy it from IFTTT's Webhooks page.")
     return key
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "base-power-dashboard"
-version = "0.7.0"
+version = "0.7.1"
 description = "Portable LAN dashboard for a Base Power home battery"
 requires-python = ">=3.11"
 dependencies = [
