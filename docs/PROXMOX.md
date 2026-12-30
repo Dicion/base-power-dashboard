@@ -36,12 +36,15 @@ accident only shows demo data.
 
 ## Send updates
 
+On your own computer. The first line gets the newest version, if you cloned it with git:
+
 ```bash
+git pull
 ./scripts/deploy.sh USER@VM
 ```
 
 This sends the code and restarts the dashboard. Settings and history on the VM
-are left alone.
+are left alone. Then reload the page on any device that has it open.
 
 ## Backups
 

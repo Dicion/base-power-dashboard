@@ -4,6 +4,7 @@
 # See docs/INSTALL.md for the steps, including how to sign in.
 services:
   dashboard:
+    # To update, put the newest version number in place of latest. See docs/UPDATING.md
     image: ghcr.io/dicion/base-power-dashboard:latest
     container_name: base-power-dashboard
     restart: unless-stopped

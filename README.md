@@ -93,10 +93,11 @@ To give it to someone, share the git repository, or copy the folder **without
 ## More
 
 - [Installing](docs/INSTALL.md): Windows, Linux, Mac, NAS
+- [Updating](docs/UPDATING.md): getting a new version, on each kind of device
 - [Configuration](docs/CONFIGURATION.md): settings, login, logo
 - [Proxmox](docs/PROXMOX.md): running it full time in a VM
 - [Wall tablet](docs/TABLET.md): kiosk setup, Samsung settings, mounting
-- [Operations](docs/OPERATIONS.md): backup, updates, when something is wrong
+- [Operations](docs/OPERATIONS.md): backup, when something is wrong
 - [Architecture](docs/ARCHITECTURE.md): how it works, what is stored
 - [Base API](docs/BASE-API.md): what the cloud service returns, and its quirks
 - [Security](docs/SECURITY.md)

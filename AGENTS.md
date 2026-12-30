@@ -40,7 +40,8 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
 - Only one copy may run with real data. Two would both renew the same login and
   both control the charger. Use `provider = "mock"` for development.
 - Every platform keeps working: when a script or `compose.yaml` changes, change the
-  others to match (`.sh`, `.cmd`, `compose.nas.yaml`, `docs/INSTALL.md`).
+  others to match (`.sh`, `.cmd`, `compose.nas.yaml`, `docs/INSTALL.md`,
+  `docs/UPDATING.md`).
 - Any new setting needs a default, so an older `config.toml` keeps working, a name in
   `ENVIRONMENT` in `app/config.py` so a NAS can set it without the file, plus an
   explanation in `config/config.example.toml` and `docs/CONFIGURATION.md`.
@@ -73,6 +74,10 @@ The version is in `pyproject.toml` and `app/`; search for the old number.
 Every push to `main` on GitHub runs the tests, then publishes the image for Intel/AMD,
 ARM64 and ARMv7 to `ghcr.io/dicion/base-power-dashboard`, which NAS users pull. So a
 push is a release. See `.github/workflows/image.yml`.
+
+**Raise the version with every change to the code.** The image is also published under
+that number, and people on a NAS update by typing it in. Reusing one means they never
+get the change. Changes to the docs alone do not need it.
 
 The `.cmd` files were tested in Wine with a stand-in for Docker, not on real Windows.
 

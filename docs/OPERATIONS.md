@@ -48,9 +48,7 @@ A backup contains your login. Keep it private.
 
 ## Update
 
-With the ready-made image, pull it again and recreate the container. Otherwise
-update the code, then run the start script, or `./scripts/deploy.sh USER@HOST` if
-the dashboard runs on another machine. History and settings are not touched.
+See [UPDATING.md](UPDATING.md). Settings and history are kept.
 
 ## Storage
 

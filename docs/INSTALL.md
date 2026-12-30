@@ -26,7 +26,8 @@ Choose the part that matches what you have:
 | Proxmox | [PROXMOX.md](PROXMOX.md) |
 | Docker already, and you just want the image | [Only the image](#only-the-image) |
 
-Then read [After installing](#after-installing).
+Then read [After installing](#after-installing). Already have it, and want the newest
+version? See [UPDATING.md](UPDATING.md).
 
 ---
 
@@ -352,15 +353,8 @@ restart is not enough here: the container has to be recreated, which redeploying
 
 ### Update to a new version
 
-Your settings and history are kept.
-
-| You installed with | Do this |
-|---|---|
-| `git clone` | In the folder: `git pull`, then run the start script |
-| A ZIP file | Stop it, unzip the new version, copy your old `config` and `data` folders into it, and start it from there |
-| A NAS app | Use its Update, Pull or Rebuild button |
-| Docker Compose and the image | `docker compose pull`, then `docker compose up -d` |
-| Plain Docker | `docker pull` as above, `docker rm -f base-power-dashboard`, then the `docker run` line again |
+It does not update itself. [UPDATING.md](UPDATING.md) has the steps for each kind of
+device. Your login, settings and history are kept.
 
 ### Remove it
 
