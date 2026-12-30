@@ -304,6 +304,9 @@ It has to be on the same network, such as your home Wi-Fi. Type the "On your net
 address the start script showed, for example `http://192.168.1.20:8080`. `localhost` only
 works on the machine the dashboard runs on.
 
+To set off lights, messages or anything else when the power goes out, see
+[IFTTT](CONFIGURATION.md#ifttt).
+
 To keep it handy, use **Add to Home Screen** in the browser's menu. For a tablet on the
 wall, see [TABLET.md](TABLET.md).
 

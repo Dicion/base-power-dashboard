@@ -4,7 +4,7 @@
   the port can see your energy use, bill and Wi-Fi name. Do not forward the port
   to the internet. For remote access use a VPN such as WireGuard or Tailscale.
 - **`config/config.toml` is your Base login.** Anyone holding it can act as you
-  with Base. The scripts keep it readable only by you, and git ignores
+  with Base. It also holds your IFTTT key and charger password, if you use those. The scripts keep it readable only by you, and git ignores
   everything in `config/` except the template.
 - **It cannot control the battery.** `providers/base.py` refuses any call that is
   not on its read-only list, and a test checks that.
@@ -23,8 +23,8 @@
     removed.
   - Changing the charger's address removes its saved password, so it cannot be sent to
     another device.
-- **IFTTT** is the only place anything is sent to, other than Base and your charger, and only
-  if you turn it on. It gets the event name, the charge and the backup time. Anyone with
+- **IFTTT** is the only place anything is sent to, other than Base, its sign-in service
+  and your charger, and only if you turn it on. It gets the event name, the charge and the backup time. Anyone with
   your Webhooks key can set off your Applets.
 - Errors shown on the page never include addresses or tokens.
 - When asking for help, share `/api/health` and the log, not `config/` or `data/`.

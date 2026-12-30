@@ -24,7 +24,9 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
 - The car always has its own color and cost, apart from the house. It shows on the
   overview only while plugged in.
 - Never name a car make or model, and use a generic car icon.
-- With `[openevse] enabled = false`, nothing about a car appears anywhere.
+- With the charger turned off, nothing about a car appears anywhere except its own settings.
+- Common settings are on the page, in a Settings tab next to Status, and need no restart.
+- The page says plainly that automations wait for the polling rate.
 
 ## Things that must stay true
 

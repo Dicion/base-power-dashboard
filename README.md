@@ -17,6 +17,7 @@ the Base phone app uses, which is undocumented and could change.
 |---|---|
 | ![Power over 24 hours](images/02-power.png) | ![Car charging](images/06-ev.png) |
 | ![Monthly report](images/08-reports-month.png) | ![Dark mode](images/11-overview-dark.png) |
+| ![Voltage and outages](images/04-grid.png) | ![Settings](images/19-settings.png) |
 
 <sub>Demo data. More in [images](images).</sub>
 
@@ -60,8 +61,8 @@ docker exec -it base-power-dashboard python -m app.login
 docker restart base-power-dashboard
 ```
 
-Then open <http://localhost:8080>. Signing in emails you a code. Settings are on
-the System page. The rest are in `config/config.toml`, or in the compose file on a NAS: see
+Then open <http://localhost:8080>. Signing in emails you a code. The common
+settings are under System, then Settings. The rest are in `config/config.toml`, or in the compose file on a NAS: see
 [Configuration](docs/CONFIGURATION.md).
 
 ## Pages

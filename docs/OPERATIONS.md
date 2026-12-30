@@ -15,6 +15,9 @@ docker logs --tail 50 base-power-dashboard
 | Could not reach Base over the internet | Your internet or Base is down. It keeps trying, every few minutes |
 | Base answered with HTTP 4xx or 5xx | A fault at Base, or they changed the service. It waits longer after each try, up to about 20 minutes |
 | Lost contact with the dashboard server | The browser cannot reach the container |
+| Could not reach the charger, or it did not answer in time | It has no power or Wi-Fi, or its address changed. Check the address under System, then Settings |
+| What answers at that address is not an OpenEVSE charger | Another device has that address now. Find the charger's new one, and reserve it in your router |
+| IFTTT did not accept the key | Copy the key again from IFTTT's Webhooks page. This is shown under System, then Settings |
 | No new reading for ... | The battery has stopped reporting to Base |
 
 ## Backup

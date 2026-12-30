@@ -12,7 +12,7 @@ Base cloud -> providers/base.py -> collector.py -> database.py -> reports.py -> 
 |---|---|
 | `providers/base.py` | The only code that knows Base's formats. Has an allowlist of read-only calls |
 | `providers/mock.py` | Demo data, stored separately in `data/demo.db` |
-| `collector.py` | Polls three sources on separate clocks, so one failing does not stop the others |
+| `collector.py` | Polls Base and the charger on separate clocks, so one failing does not stop the others |
 | `database.py` | Storage, and `IncidentTracker`, which turns readings into incidents |
 | `reports.py` | Every number the pages show |
 | `battery.py` | Battery size and charge estimate |
@@ -62,7 +62,7 @@ Do not poll faster without a good reason.
 | `quarters` | 15 minutes, from Base | `history_retention_days` |
 | `hours`, `days` | hour, local day | forever |
 | `incidents` | incident, with start, end and worst value | forever |
-| `kv` | bill, hardware and Wi-Fi facts | latest only |
+| `kv` | bill, hardware and Wi-Fi facts, the charger's pause, what IFTTT was last told | latest only |
 | `ev_readings` | charger poll | `history_retention_days` |
 | `ev_hours`, `ev_sessions`, `ev_events` | hour, charge, event | forever |
 
@@ -85,7 +85,7 @@ charge estimate is never stored, so correcting the battery size corrects history
 - An outage is one incident in the database and two entries in the log:
   "Switched to battery" and "Back on grid power".
 - Base's totals are never changed. The car's share is taken out of them when
-  shown, so turning the charger off in the config gives the plain totals back.
+  shown, so turning the charger off in the settings gives the plain totals back.
 - The two meters disagree a little (OpenEVSE assumes 240 V unless told), so the
   car's share is capped at the total, and small errors land in "House".
 - Car energy comes from the charger's lifetime counter, so a missed poll loses

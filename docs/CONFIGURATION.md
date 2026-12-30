@@ -21,7 +21,7 @@ On a NAS, or anywhere the file is hard to reach, set these in the compose file u
 `environment`, or with `-e` in `docker run`. One that is set wins over `config.toml`. One
 that is blank or missing is ignored. The container's log lists the ones in use.
 
-`scripts/start.sh` does not read these. If you use the scripts, change `config.toml`.
+`scripts/start.sh` does not read these. If you use the scripts, use the Settings page or `config.toml`.
 
 | Name | In `config.toml` | Example |
 |---|---|---|
@@ -44,7 +44,7 @@ that is blank or missing is ignored. The container's log lists the ones in use.
 
 Two things are set elsewhere. Sign in with `python -m app.login` in the container's
 terminal, because Base replaces the login from time to time and the dashboard has to save
-the new one. Pausing the car during an outage is the switch on the System page.
+the new one. Pausing the car during an outage is the switch on the Settings page.
 
 ## Polling rate
 
@@ -126,7 +126,8 @@ docker exec base-power-dashboard python -m app.ev_add 2026-11-07T22:00 2026-11-0
 
 ### Pausing the car during an outage
 
-With `pause_on_battery` on, the car is paused when Base reports the house has gone
+Turn it on under System, then Settings. It needs the control buttons on too. The car is
+then paused when Base reports the house has gone
 to battery, and resumed once the grid has been back for 2 minutes.
 
 - It takes up to about the polling rate to notice: 240 seconds normally, 60 with a page

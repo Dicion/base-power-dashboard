@@ -5,7 +5,7 @@ dashboard records nothing while it restarts.
 
 ## Is there a new version?
 
-1. Your version is under the logo at the top left, such as v0.6.2. On a phone it is at the
+1. Your version is under the logo at the top left, such as v0.7.0. On a phone it is at the
    top right.
 2. Compare it with the newest number on the
    [versions page](https://github.com/Dicion/base-power-dashboard/pkgs/container/base-power-dashboard).
