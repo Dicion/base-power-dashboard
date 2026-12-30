@@ -47,7 +47,9 @@ cd base-power-dashboard
 
 ### With the ready-made image
 
-For a NAS, Portainer, or anywhere you would rather not download the code. Paste
+**On Unraid**, look for `Base Power` in the **Apps** tab. See [Unraid](docs/INSTALL.md#unraid).
+
+For another NAS, Portainer, or anywhere you would rather not download the code. Paste
 [compose.nas.yaml](compose.nas.yaml) into your Docker app, or in an empty folder:
 
 ```bash

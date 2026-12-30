@@ -19,7 +19,8 @@ how you installed it:
 |---|---|
 | Windows | [Windows](#windows) |
 | A Mac, Linux or a Raspberry Pi | [Mac, Linux and Raspberry Pi](#mac-linux-and-raspberry-pi) |
-| Synology, QNAP, TrueNAS, Unraid, Portainer or another Docker app | [NAS and Docker apps](#nas-and-docker-apps) |
+| Unraid | [Unraid](#unraid) |
+| Synology, QNAP, TrueNAS, Portainer or another Docker app | [NAS and Docker apps](#nas-and-docker-apps) |
 | The image, started from a command line | [Only the image](#only-the-image) |
 | Proxmox, or another machine you send the code to | [Proxmox and other servers](#proxmox-and-other-servers) |
 
@@ -105,13 +106,22 @@ affected by this.
 | Synology | Container Manager, **Project**, open the project. Stop it, edit the YAML, save, and build it again |
 | QNAP | Container Station, **Applications**. Stop it, choose to recreate it, edit the YAML, and apply |
 | TrueNAS | **Apps**, select it, **Edit**, change the YAML, **Save** |
-| Unraid | **Docker**, the stack's menu. **Update Stack** pulls the image again, so `latest` works here. Or edit the compose file and choose **Compose Up** |
 | Portainer | **Stacks**, the stack, **Editor**. Change the number and click **Update the stack**. To stay on `latest`, turn on **Re-pull image and redeploy** when it asks |
 
 Menu names change between versions.
 
 **Do not delete the `config` and `data` folders.** If Docker keeps the files for you, do
 not delete the volumes, and do not rename the project: a new name gets new, empty ones.
+
+---
+
+## Unraid
+
+**If you installed it from the Apps tab:** open **Docker** and press **Check for Updates**. When
+the dashboard says an update is ready, click **apply update** beside it.
+
+**If you installed it as a stack**, with the Compose Manager plugin: open **Docker** and the
+stack's menu, and choose **Update Stack**.
 
 ---
 

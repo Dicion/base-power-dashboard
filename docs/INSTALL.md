@@ -22,7 +22,8 @@ Choose the part that matches what you have:
 | A Windows PC | [Windows](#windows) |
 | A Mac | [Mac](#mac) |
 | Linux or a Raspberry Pi | [Linux](#linux) |
-| A Synology, QNAP, TrueNAS, Unraid or other NAS, or Portainer | [NAS](#nas-and-docker-apps) |
+| Unraid | [Unraid](#unraid) |
+| A Synology, QNAP, TrueNAS or other NAS, or Portainer | [NAS](#nas-and-docker-apps) |
 | Proxmox | [PROXMOX.md](PROXMOX.md) |
 | Docker already, and you just want the image | [Only the image](#only-the-image) |
 
@@ -170,6 +171,9 @@ If you prefer Docker Compose, `docker compose up -d --build` does the same as `s
 Here you download nothing yourself. Your NAS fetches a ready-made *image*, which is the
 finished box, from GitHub.
 
+**On Unraid there is an easier way: go to [Unraid](#unraid).** The steps here are for
+everything else.
+
 ### 1. Make the folders
 
 In your NAS's file manager, make a folder for the dashboard with two empty folders
@@ -190,7 +194,6 @@ Open the Docker app on your NAS and create a new project from YAML:
 | Synology | Container Manager, Project, Create. Choose the folder from step 1 as its path | `/volume1/docker/base-power` |
 | QNAP | Container Station, Applications, Create | `/share/Container/base-power` |
 | TrueNAS | Apps, Discover Apps, the three dots, Install via YAML | `/mnt/tank/apps/base-power` |
-| Unraid | Install the Compose Manager plugin, then Docker, Add New Stack | `/mnt/user/appdata/base-power` |
 | Portainer | Stacks, Add stack, Web editor | the full path on the machine |
 
 Menu names change between versions. Look for "project", "stack" or "custom app".
@@ -219,8 +222,8 @@ services:
 where they work as they are. Change only the part before the colon:
 
 ```yaml
-      - /mnt/user/appdata/base-power/config:/app/config
-      - /mnt/user/appdata/base-power/data:/app/data
+      - /mnt/tank/apps/base-power/config:/app/config
+      - /mnt/tank/apps/base-power/data:/app/data
 ```
 
 If something else uses port 8080, as QNAP's own page often does, change the **first**
@@ -266,6 +269,42 @@ example `http://192.168.1.20:8080`. You should see demo data.
 
 If your app has no terminal, connect to the NAS with SSH and use
 `docker exec -it base-power-dashboard python -m app.login`.
+
+---
+
+## Unraid
+
+The dashboard was accepted into Unraid's own app store, Community Applications, in December
+2026. It should be in your **Apps** tab.
+
+1. Open **Apps** and search for `Base Power`. If the Apps tab is new to you, it first offers to
+   install itself.
+2. Choose **base-power-dashboard**, then **Install**. The port and the two folders are filled in.
+   If something else uses port 8080, change it. Press **Apply**.
+3. On the **Docker** tab, click the dashboard's icon and choose **WebUI**. You should see demo
+   data.
+4. To sign in, click the icon again and choose **Console**. Type this and press Enter:
+
+   ```bash
+   python -m app.login
+   ```
+
+   Enter your email, then the code Base sends you. The code stays invisible as you type it.
+5. Click the icon once more and choose **Restart**.
+
+Everything else is on the dashboard, under **System**, then **Settings**.
+
+**Not in the Apps tab?** It may not have reached your server yet. Open Unraid's terminal and run:
+
+```bash
+wget -O /boot/config/plugins/dockerMan/templates-user/my-base-power-dashboard.xml https://raw.githubusercontent.com/Dicion/unraid-templates/main/templates/base-power-dashboard.xml
+```
+
+Then go to **Docker**, **Add Container**, choose **base-power-dashboard** under Template, press
+**Apply**, and go on from step 3.
+
+Your login and history are in `/mnt/user/appdata/base-power-dashboard`. Back that folder up, and
+keep it private.
 
 ---
 
