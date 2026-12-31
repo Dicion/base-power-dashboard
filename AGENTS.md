@@ -51,6 +51,10 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
 - Every platform keeps working: when a script or `compose.yaml` changes, change the
   others to match (`.sh`, `.cmd`, `compose.nas.yaml`, `docs/INSTALL.md`,
   `docs/UPDATING.md`).
+- TrueNAS's catalog has its own setup for the image and takes new versions without asking. So these
+  must keep working: `python -m app --config /app/config/config.toml --port N`, `/app/config` and
+  `/app/data`, `/api/health`, any user ID, and `bash` and `grep` in the image for its health check.
+  To change one, change `ix-dev/community/base-power-dashboard` in `truenas/apps` along with it.
 - The dashboard has no login or PIN. That is the owner's choice: it is for a home network.
 - In a public demo (`PUBLIC_DEMO`) strangers share one copy. Only `/api/ev/control` may change
   anything, and nothing may contact another service. `render.yaml` runs one on Render,
