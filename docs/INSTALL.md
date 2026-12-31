@@ -274,8 +274,7 @@ If your app has no terminal, connect to the NAS with SSH and use
 
 ## Unraid
 
-The dashboard was accepted into Unraid's own app store, Community Applications, in December
-2026. It should be in your **Apps** tab.
+The dashboard is in Unraid's own app store, Community Applications.
 
 1. Open **Apps** and search for `Base Power`. If the Apps tab is new to you, it first offers to
    install itself.
@@ -294,7 +293,8 @@ The dashboard was accepted into Unraid's own app store, Community Applications, 
 
 Everything else is on the dashboard, under **System**, then **Settings**.
 
-**Not in the Apps tab?** It may not have reached your server yet. Open Unraid's terminal and run:
+**Not in the Apps tab?** Your server may have an old copy of the list. To install it without the
+list, open Unraid's terminal and run:
 
 ```bash
 wget -O /boot/config/plugins/dockerMan/templates-user/my-base-power-dashboard.xml https://raw.githubusercontent.com/Dicion/unraid-templates/main/templates/base-power-dashboard.xml
