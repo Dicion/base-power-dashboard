@@ -11,6 +11,7 @@ from .auth import (
 )
 from .config import Config, ensure_config
 from .config_writer import write_values
+from .sign_in import to_save
 
 
 async def login(config_path: str) -> None:
@@ -50,13 +51,7 @@ async def login(config_path: str) -> None:
 
     write_values(
         config_path,
-        {
-            ("collector", "provider"): "base",
-            ("base", "email"): email,
-            ("base", "address_id"): selected["address_id"],
-            ("base", "client_token"): rotated_client_token,
-            ("base", "session_id"): result["session_id"],
-        },
+        to_save(email, selected["address_id"], rotated_client_token, result["session_id"]),
     )
     print(f"\nConfigured {selected['label']} for live Base polling.")
     print("Now restart the dashboard: run the start script again, or restart the container.")

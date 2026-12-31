@@ -24,8 +24,10 @@ Base cloud -> providers/base.py -> collector.py -> database.py -> reports.py -> 
 | `ev.py` | Car readings, energy per hour, charges and charger events |
 | `ev_guard.py` | Pauses the car while the house is on battery |
 | `ifttt.py` | Tells IFTTT when the house goes on battery and back |
+| `auth.py` | Base's sign-in service: the emailed code, and renewing the login |
+| `sign_in.py` | The steps of signing in on the page. `login.py` is the same in a terminal |
 | `settings.py` | What the Settings page may change, and what it may see |
-| `static/js/` | `app.js` routing, `pages.js` pages, `chart.js` charts, `ui.js` helpers |
+| `static/js/` | `app.js` routing, `pages.js` pages, `signin.js` the first page, `chart.js` charts, `ui.js` helpers |
 
 ## What is polled
 
@@ -56,6 +58,13 @@ and a login renewal. So `pace.py` decides how often to ask.
   up to that far apart still see every sample.
 
 Do not poll faster without a good reason.
+
+### Signing in
+
+The page gets a random name for the sign-in under way, never a token. Once it is done the login is
+saved and `__main__.py` starts the whole app over with it, inside the same process. So it does not
+depend on Docker restarting anything. The page sees that `started` in `/api/health` has changed, and
+reloads.
 
 ### Telling IFTTT
 

@@ -8,6 +8,9 @@
   with Base. It also holds your IFTTT key and charger password, if you use those. For
   Emporia and Wallbox that is the password of your account with them. The scripts keep it readable only by you, and git ignores
   everything in `config/` except the template.
+- **Until you sign in, anyone on your network can**, with their own Base account. After that the page
+  accepts no other login while yours works, and never another home. The page is told no more than
+  whether a sign-in is needed, never the email or the login that is saved.
 - **It cannot control the battery.** `providers/base.py` refuses any call that is
   not on its read-only list, and a test checks that.
 - **It can control a car charger, if you allow it.** With control buttons on

@@ -127,6 +127,7 @@ a { text-decoration: none; }
 .clock { text-align: right; white-space: nowrap; }
 .clock strong { display: block; font-size: 1.45rem; font-weight: 600; line-height: 1.1; }
 .clock span { color: var(--muted); font-size: 0.9rem; }
+.clock .link { padding: 0.7rem 0.7rem 0.7rem 0; margin: -0.7rem -0.7rem -0.7rem 0; }
 .clock span.bad { color: var(--alert); font-weight: 600; }
 
 .segments { display: flex; background: var(--press); border-radius: 8px; padding: 3px; }
@@ -341,6 +342,37 @@ a.flow:active { background: #26603a; }
 .testers { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
 .link { text-decoration: underline; }
 [hidden] { display: none !important; }
+
+/* Signing in: the whole screen, with nothing else to press */
+.signing-in .rail, .signing-in .top { display: none; }
+body.signing-in { display: block; height: auto; min-height: 100dvh; overflow: auto; padding: 0; background: var(--hero); }
+.signing-in main { min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem 1rem; }
+.sign-in { width: min(34rem, 100%); font-size: 1.15rem; }
+.sign-in .panel { padding: 2rem; gap: 1.1rem; }
+.sign-in h2 { font-size: 1.9rem; font-weight: 650; letter-spacing: -0.015em; line-height: 1.15; }
+.sign-in .note { font-size: 1rem; }
+.sign-in .steps { display: grid; gap: 0.8rem; }
+.sign-in form { display: grid; gap: 0.8rem; }
+.big-field { display: grid; gap: 0.4rem; font-weight: 550; }
+.big-field input {
+  font: inherit;
+  font-size: max(16px, 1.3rem);
+  color: inherit;
+  width: 100%;
+  min-height: 3.4rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.sign-in .button { min-height: 3.2rem; font-size: 1.15rem; white-space: normal; }
+.sign-in .links { display: flex; flex-wrap: wrap; gap: 0.3rem 1.5rem; }
+.sign-in .links button { min-height: 2.7rem; padding: 0; }
+.sign-in .homes { display: grid; gap: 0.6rem; }
+.sign-in .trouble { color: var(--alert); font-weight: 600; }
+.sign-in .trouble:empty { display: none; }
+.sign-in .done { font-size: 1.3rem; font-weight: 600; }
+.sign-in .other { display: grid; gap: 0.8rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); }
 
 /* Tables ----------------------------------------------------------------- */
 .table { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 0.5rem; }

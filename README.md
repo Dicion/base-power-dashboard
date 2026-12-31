@@ -30,8 +30,8 @@ the Base phone app uses, which is undocumented and could change.
 ## Start
 
 You need [Docker](https://docs.docker.com/get-started/get-docker/) and nothing else, on
-Windows, Linux, a Mac, a Raspberry Pi or a NAS. It starts with demo data, so you can look
-around before signing in.
+Windows, Linux, a Mac, a Raspberry Pi or a NAS. The first page asks you to sign in to Base,
+or lets you look around with demo data first.
 
 **New to this? [Installing](docs/INSTALL.md) goes through every step for your system**,
 from installing Docker to opening it on your phone.
@@ -45,10 +45,10 @@ git clone https://github.com/Dicion/base-power-dashboard.git
 cd base-power-dashboard
 ```
 
-| On | To see the demo | To sign in |
-|---|---|---|
-| Windows | Double-click `scripts\start.cmd` | Double-click `scripts\login.cmd` |
-| Linux, Mac | `./scripts/start.sh` | `./scripts/login.sh`, then `./scripts/start.sh` |
+| On | To start it |
+|---|---|
+| Windows | Double-click `scripts\start.cmd` |
+| Linux, Mac | `./scripts/start.sh` |
 
 ### With the ready-made image
 
@@ -62,14 +62,10 @@ docker pull ghcr.io/dicion/base-power-dashboard:latest
 docker run -d --name base-power-dashboard --restart unless-stopped -p 8080:8080 -v "${PWD}/config:/app/config" -v "${PWD}/data:/app/data" ghcr.io/dicion/base-power-dashboard:latest
 ```
 
-To sign in, then restart it:
+### Then
 
-```bash
-docker exec -it base-power-dashboard python -m app.login
-docker restart base-power-dashboard
-```
-
-Then open <http://localhost:8080>. Signing in emails you a code. The common
+Open <http://localhost:8080> and enter the email address of your Base account. Base emails you a
+code, and that is all it takes. The common
 settings are under System, then Settings. The rest are in `config/config.toml`, or in the compose file on a NAS: see
 [Configuration](docs/CONFIGURATION.md).
 

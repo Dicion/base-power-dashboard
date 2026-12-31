@@ -48,9 +48,8 @@ that is blank or missing is ignored. The container's log lists the ones in use.
 The names before version 0.8.0 still work: `OPENEVSE_ENABLED`, `OPENEVSE_ADDRESS`,
 `OPENEVSE_USERNAME`, `OPENEVSE_PASSWORD`, `OPENEVSE_ALLOW_CONTROL` and `OPENEVSE_MILES_PER_KWH`.
 
-Two things are set elsewhere. Sign in with `python -m app.login` in the container's
-terminal, because Base replaces the login from time to time and the dashboard has to save
-the new one. Pausing the car during an outage is the switch on the Settings page.
+Two things are set elsewhere. You [sign in](#login) on the page, because
+Base replaces the login from time to time and the dashboard has to save the new one. Pausing the car during an outage is the switch on the Settings page.
 
 ## Polling rate
 
@@ -87,8 +86,8 @@ every home running the dashboard adds to its load.
 
 ## Login
 
-The login script, or `python -m app.login` inside the container, asks for your account email, Base emails a code, and you
-type it in. With more than one home on the account, it asks which. It saves:
+A new dashboard opens with a page to sign in. You enter your account's email, Base emails a code,
+and you type it in. With more than one home on the account, it asks which. It saves:
 
 | Key | What it is |
 |---|---|
@@ -96,8 +95,23 @@ type it in. With more than one home on the account, it asks which. It saves:
 | `session_id` | Which session to renew |
 | `address_id` | Which home to show |
 
-If the dashboard says the sign-in has ended, sign in and start it again.
+If the sign-in ever ends, **Sign in again** appears at the top right of every page. While a login
+works, the page does not let anyone replace it. It also refuses an account for another home than
+the one already recorded, as their histories would mix. For another home, use a new copy of the
+dashboard.
+
 Accounts that only use Google or Apple sign-in may not be offered a code.
+
+### From a terminal
+
+This does the same, except that the code stays invisible as you type it, and that you restart the
+dashboard yourself afterwards. It replaces a login that works too.
+
+| With | Run |
+|---|---|
+| The code, on Linux or a Mac | `./scripts/login.sh`, then `./scripts/start.sh` |
+| The code, on Windows | `scripts\login.cmd`, which also starts it |
+| The image | `docker exec -it base-power-dashboard python -m app.login`, then `docker restart base-power-dashboard` |
 
 ## Logo
 

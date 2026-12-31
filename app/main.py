@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, AsyncIterator, Literal
+from typing import Any, AsyncIterator, Callable, Literal
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__
+from .auth import AuthenticationError
 from .chargers import MockCharger, can_control, make_charger
 from .chargers.base import ChargerError, ControlError
 from .collector import Collector, describe
@@ -32,6 +33,7 @@ from .reports import FIELDS, RANGES, Reports
 from .settings import (
     CAR, IFTTT, CarSettings, IftttSettings, SettingsError, car_changes, ifttt_changes, public,
 )
+from .sign_in import SignIn, SignInError
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "static"
@@ -63,13 +65,29 @@ class Test(BaseModel):
     event: Literal["battery", "grid"]
 
 
+class Email(BaseModel):
+    email: str = Field(max_length=300)
+
+
+class Code(BaseModel):
+    id: str = Field(max_length=100)
+    code: str = Field(max_length=100)
+    home: int | None = None
+
+
 class Rates(BaseModel):
     active: int = Field(ge=FASTEST, le=SLOWEST)
     background: int = Field(ge=FASTEST, le=SLOWEST)
 
 
-def make_app(config: Config) -> FastAPI:
+def make_app(config: Config, start_over: Callable[[], None] = lambda: None) -> FastAPI:
+    if config.provider == "base" and not (config.base_client_token and config.base_session_id):
+        print("Not signed in to Base, so this is demo data. Open the dashboard to sign in", flush=True)
+        config = replace(config, provider="mock")
     charger: Any = None
+    started = round(time.time(), 3)
+    signed_in = False
+    sign_in, sign_in_lock = SignIn(lambda: config), asyncio.Lock()
     db_path = ROOT / config.database_path
     if config.provider == "mock":
         # Demo data never shares a file with real history.
@@ -81,12 +99,17 @@ def make_app(config: Config) -> FastAPI:
         charger = MockCharger(FORGET_AFTER if config.public_demo else None) if config.ev_enabled else None
         provider: Any = MockProvider(charger)
     elif config.provider == "base":
+        def keep_token(token: str) -> None:
+            # Once someone has signed in anew, the old login must not be written over that one.
+            if not signed_in:
+                write_values(config.path, {("base", "client_token"): token})
+
         provider = BasePowerProvider(
             config.base_api_url,
             config.base_address_id,
             config.base_client_token,
             config.base_session_id,
-            lambda token: write_values(config.path, {("base", "client_token"): token}),
+            keep_token,
         )
     else:
         raise ValueError(f"Unknown collector provider: {config.provider}")
@@ -126,6 +149,7 @@ def make_app(config: Config) -> FastAPI:
             "ok": live["error"] is None and live["ok_at"] is not None,
             "provider": config.provider,
             "version": __version__,
+            "started": started,
             "sources": {
                 name: {"ok_at": s["ok_at"], "error": s["error"], "every": collector.every(name)}
                 for name, s in collector.sources.items()
@@ -161,6 +185,7 @@ def make_app(config: Config) -> FastAPI:
     def summary() -> dict[str, Any]:
         data = reports.summary(health_info())
         pace = collector.pace
+        data["sign_in"] = sign_in_wanted()
         data["polling"] = {
             "rate": pace.rate(), "reason": pace.reason(),
             "active": pace.active, "background": pace.background,
@@ -228,6 +253,42 @@ def make_app(config: Config) -> FastAPI:
             guard.enabled = switch.on
             guard.wake.set()
             return {"on": guard.enabled}
+
+    def sign_in_wanted() -> str | None:
+        """Why the page may offer to sign in. A login that works is not up for grabs."""
+        if signed_in or config.public_demo:
+            return None
+        if config.provider == "mock":
+            return "first"
+        return "ended" if any(s["signed_out"] for s in collector.sources.values()) else None
+
+    async def _signing_in(x_dashboard: str | None, step: Callable[[], Any]) -> Any:
+        _from_dashboard(x_dashboard)
+        if not sign_in_wanted():
+            raise HTTPException(409, "This dashboard is signed in already")
+        try:
+            return await step()
+        except (SignInError, AuthenticationError) as exc:
+            raise HTTPException(422, str(exc)) from None
+        except httpx.HTTPError as exc:
+            raise HTTPException(502, describe(exc)) from None
+
+    @app.post("/api/sign-in")
+    async def email_code(asked: Email, x_dashboard: str | None = Header(None)) -> dict[str, Any]:
+        async with sign_in_lock:
+            return {"id": await _signing_in(x_dashboard, lambda: sign_in.start(asked.email))}
+
+    @app.post("/api/sign-in/code")
+    async def enter_code(asked: Code, x_dashboard: str | None = Header(None)) -> dict[str, Any]:
+        nonlocal signed_in
+        async with sign_in_lock:
+            got = await _signing_in(x_dashboard, lambda: sign_in.finish(asked.id, asked.code, asked.home))
+            if isinstance(got, list):
+                return {"homes": got}
+            _save(got)
+            signed_in = True
+            start_over()
+            return {"done": True}
 
     @app.get("/api/settings")
     def settings() -> dict[str, Any]:

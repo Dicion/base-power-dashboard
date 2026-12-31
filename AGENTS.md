@@ -55,6 +55,9 @@ or stored, and [docs/BASE-API.md](docs/BASE-API.md) before touching
 - In a public demo (`PUBLIC_DEMO`) strangers share one copy. Only `/api/ev/control` may change
   anything, and nothing may contact another service. `render.yaml` runs one on Render,
   at https://base-power-dashboard-demo.onrender.com.
+- The page may sign in to Base only when there is no login or it has ended, and never to another home
+  than the one recorded. In `config.toml` nobody but the running copy may write the login, so the old
+  copy stops saving its own once someone has signed in anew.
 - Never send a saved password or key to the page, or let one into a log or an error. The
   IFTTT key is part of its web address, so the text of an `httpx` error can contain it.
 - Any new setting needs a default, so an older `config.toml` keeps working, a name in
@@ -78,7 +81,7 @@ After a deploy, check `/api/health`: every source should have `"error": null`.
 Browsers left open may need a reload to pick up new pages.
 
 After a layout change, look at every page (`#overview`, `#power`, `#battery`,
-`#grid`, `#energy`, `#ev`, `#events`, `#reports`, `#system`, `#system/settings`) at 1920x1080,
+`#grid`, `#energy`, `#ev`, `#events`, `#reports`, `#system`, `#system/settings`, `#signin`) at 1920x1080,
 1280x800, 1024x768 and a phone size. Above 900x520 in landscape the page cannot
 scroll. Side panels then scroll on their own, but anything else that does not fit is
 **silently cut off**. Compare `scrollHeight`
@@ -87,7 +90,8 @@ with `clientHeight` on the panels; a glance at the screen is not enough.
 The pictures in `images/` are of the demo, taken with headless Chrome at 1920x1080 and
 double resolution, the tablet at 1280x800 and the phone at 412x892 and three times. Only ever
 use demo data for them. Turn the charger on in the config **before the first start**: the made-up
-day is only written once, and otherwise the car is missing from the house's total.
+day is only written once, and otherwise the car is missing from the house's total. A new browser gets
+the sign-in page first: press the demo button, or set `base-power-demo` in its `localStorage`.
 
 The version is in `pyproject.toml` and `app/`; search for the old number.
 

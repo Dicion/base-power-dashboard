@@ -700,6 +700,7 @@ function statusTab(ctx) {
           h("div", { style: src.error ? "color:var(--alert)" : "" }, src.error || (src.ok_at ? `Updated ${ago(d.now - src.ok_at)}` : "Waiting for the first answer"),
             h("span.note", null, `, checked every ${src.every < 60 ? `${src.every} seconds` : span(src.every)}`)));
       }),
+      d.sign_in && h("a.button.save", { href: "#signin" }, d.sign_in === "ended" ? "Sign in to Base again" : "Sign in to Base"),
       h("p.note", { style: "margin-top:auto" }, "This dashboard only reads from Base. It has no way to control the battery. During an outage it needs your internet connection to stay up to date."));
     const e = d.ev, charger = data.ev || {};
     if (e) {

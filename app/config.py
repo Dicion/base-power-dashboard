@@ -109,7 +109,7 @@ def ensure_config(path: str | Path) -> None:
             f"Cannot create {config_path}: {exc.strerror}. "
             "Let the container write to the config and data folders."
         ) from exc
-    print(f"Created {config_path} with demo data on. Sign in with: python -m app.login", flush=True)
+    print(f"Created {config_path} with demo data on. Open the dashboard to sign in", flush=True)
 
 
 @dataclass(frozen=True)

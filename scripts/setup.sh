@@ -11,4 +11,4 @@ else
   chmod 600 config/config.toml
   echo "Created config/config.toml"
 fi
-echo "Next: ./scripts/login.sh to connect your Base account, then ./scripts/start.sh"
+echo "Next: ./scripts/start.sh, then open the dashboard to sign in"

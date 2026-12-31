@@ -27,6 +27,22 @@ class AuthenticationError(RuntimeError):
     pass
 
 
+class SignInEnded(AuthenticationError):
+    """Only signing in again helps."""
+
+
+# What the sign-in service calls the usual trouble, in words for the page.
+TROUBLE = {
+    "form_identifier_not_found": "Base has no account with that email address",
+    "form_param_format_invalid": "That is not an email address or code that Base accepts",
+    "form_code_incorrect": "That code is not right. Check it, or send a new one",
+    "verification_expired": "That code is too old. Send a new one",
+    "verification_failed": "That was too many wrong codes. Send a new one",
+    "too_many_requests": "Too many tries for now. Wait a few minutes, then try again",
+    "user_locked": "Base has locked this account for a while after too many tries. Try again later",
+}
+
+
 class ClerkAuth:
     def __init__(
         self,
@@ -62,9 +78,7 @@ class ClerkAuth:
         )
         if response.status_code != 200:
             if response.status_code in (401, 404, 422):
-                raise AuthenticationError(
-                    "The Base sign-in has ended. Run the login script again."
-                )
+                raise SignInEnded("The Base sign-in has ended")
             response.raise_for_status()
 
         new_client_token = response.headers.get("Authorization")
@@ -199,7 +213,14 @@ def _clerk_url(path: str) -> str:
 def _require_status(response: httpx.Response, message: str) -> None:
     if response.status_code == 200:
         return
-    raise AuthenticationError(f"{message}: HTTP {response.status_code}")
+    try:
+        codes = [error.get("code") for error in response.json()["errors"]]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        codes = []
+    known = next((TROUBLE[code] for code in codes if code in TROUBLE), None)
+    if not known and response.status_code == 429:
+        known = TROUBLE["too_many_requests"]
+    raise AuthenticationError(known or f"{message}: HTTP {response.status_code}")
 
 
 def _dict(value: Any) -> dict[str, Any]:

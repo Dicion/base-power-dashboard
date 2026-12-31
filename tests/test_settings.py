@@ -149,7 +149,8 @@ def _app(tmp_path, monkeypatch=None, provider="mock", **environment):
     for name, value in environment.items():
         monkeypatch.setenv(name, value)
     config = Config.load(path)
-    return make_app(Config(**{**config.__dict__, "provider": provider, "database_path": str(tmp_path / "x.db")}))
+    return make_app(Config(**{**config.__dict__, "provider": provider, "database_path": str(tmp_path / "x.db"),
+                              "base_client_token": "t", "base_session_id": "s"}))
 
 
 def _with(app, work):

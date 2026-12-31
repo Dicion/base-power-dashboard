@@ -64,17 +64,14 @@ Open the folder, then the `scripts` folder inside it.
 
 | Double-click | To |
 |---|---|
-| `start.cmd` | See it with demo data |
-| `login.cmd` | Sign in to Base and start it with your own data |
+| `start.cmd` | Start it |
 | `stop.cmd` | Stop it |
 
 Windows may hide the `.cmd` part of the names. The first start takes a few minutes.
-At the end it shows the address to open.
+At the end it shows the address to open. Open it and [sign in](#sign-in).
 
 - **"Windows protected your PC":** click **More info**, then **Run anyway**. Windows says
   this about any script from the internet.
-- **While signing in**, the code stays invisible as you type it. That is normal. Press
-  Enter after it.
 - **"Docker is not running":** open Docker Desktop, wait for **Engine running**, and try
   again.
 - **It works on the PC but not on your phone:** Windows Firewall is blocking it. Search
@@ -105,14 +102,7 @@ cd base-power-dashboard
 ./scripts/start.sh
 ```
 
-Open <http://localhost:8080>. You should see demo data. To use your own:
-
-```bash
-./scripts/login.sh
-./scripts/start.sh
-```
-
-The code stays invisible as you type it. That is normal. Stop the dashboard with
+Open <http://localhost:8080> and [sign in](#sign-in). Stop the dashboard with
 `./scripts/stop.sh`. Set the Mac not to sleep, or it records nothing while asleep.
 
 ---
@@ -152,14 +142,7 @@ On Fedora, use `sudo dnf install -y git` for the first line.
 ./scripts/start.sh
 ```
 
-It prints the address to open. You should see demo data. To use your own:
-
-```bash
-./scripts/login.sh
-./scripts/start.sh
-```
-
-The code stays invisible as you type it. That is normal. Stop the dashboard with
+It prints the address to open. Open it and [sign in](#sign-in). Stop the dashboard with
 `./scripts/stop.sh`. It starts again by itself when the machine restarts.
 
 If you prefer Docker Compose, `docker compose up -d --build` does the same as `start.sh`.
@@ -251,24 +234,7 @@ Deleting those volumes deletes your login and history, so leave them alone when 
 ### 3. Start it
 
 Start the project and open `http://` followed by your NAS's address and `:8080`, for
-example `http://192.168.1.20:8080`. You should see demo data.
-
-### 4. Sign in
-
-1. In the Docker app, open the container called `base-power-dashboard`.
-2. Find its **Terminal**, **Console** or **Shell** and open it. If it asks for a command,
-   use `sh`.
-3. Type this and press Enter:
-
-   ```bash
-   python -m app.login
-   ```
-
-4. Enter your email, then the code Base sends you. The code stays invisible as you type it.
-5. Restart the container.
-
-If your app has no terminal, connect to the NAS with SSH and use
-`docker exec -it base-power-dashboard python -m app.login`.
+example `http://192.168.1.20:8080`. Then [sign in](#sign-in).
 
 ---
 
@@ -280,16 +246,8 @@ The dashboard is in Unraid's own app store, Community Applications.
    install itself.
 2. Choose **base-power-dashboard**, then **Install**. The port and the two folders are filled in.
    If something else uses port 8080, change it. Press **Apply**.
-3. On the **Docker** tab, click the dashboard's icon and choose **WebUI**. You should see demo
-   data.
-4. To sign in, click the icon again and choose **Console**. Type this and press Enter:
-
-   ```bash
-   python -m app.login
-   ```
-
-   Enter your email, then the code Base sends you. The code stays invisible as you type it.
-5. Click the icon once more and choose **Restart**.
+3. On the **Docker** tab, click the dashboard's icon and choose **WebUI**, and
+   [sign in](#sign-in).
 
 Everything else is on the dashboard, under **System**, then **Settings**.
 
@@ -326,12 +284,23 @@ docker run -d --name base-power-dashboard --restart unless-stopped -p 8080:8080 
 Those lines work on Linux, on a Mac and in Windows PowerShell. In the older Windows Command
 Prompt, write `%cd%` in place of `${PWD}`.
 
-Then open <http://localhost:8080>, and sign in:
+Then open <http://localhost:8080> and [sign in](#sign-in).
 
-```bash
-docker exec -it base-power-dashboard python -m app.login
-docker restart base-power-dashboard
-```
+---
+
+## Sign in
+
+<img src="../images/20-sign-in.png" alt="The first page: an email address, or the demo" width="420">
+
+1. Enter the email address of your Base account and press **Email me a code**.
+2. Enter the code from the email. It can take a minute to arrive, and may be in your spam.
+
+That is all. The dashboard starts over with your own data by itself, in a few seconds.
+
+**Only want a look first?** Press **Look around with demo data**. To sign in later, use **Sign in**
+at the top right of any page.
+
+Can't use the page? You can also [sign in from a terminal](CONFIGURATION.md#from-a-terminal).
 
 ---
 
@@ -360,8 +329,8 @@ and use the switch under Polling rate. It asks Base for news less often.
 
 ### Is it working?
 
-- **Demo data** is made up and includes an outage about nine hours ago. After you sign in
-  and restart, your own numbers appear within a minute or two.
+- **Demo data** is made up and includes an outage about nine hours ago. After you sign in,
+  your own numbers appear within a minute or two.
 - History starts now. The last day and about a month of daily totals are filled in for
   you, but earlier outages cannot be recovered.
 
@@ -428,7 +397,7 @@ docker logs --tail 50 base-power-dashboard
 | `There is a mistake in config.toml` | Fix the line it names. Text needs quotes, `true` and `false` do not |
 | `port is already allocated` | Something else uses 8080. On a NAS change the first number in `"8080:8080"`. With the scripts, copy `.env.example` to `.env` and change the number in it |
 | `permission denied` with `docker.sock`, on Linux | Log out and back in after step 1, or restart |
-| `The Base sign-in has ended` | Sign in again, the same way as the first time |
+| `The Base sign-in has ended` | Press **Sign in again** at the top right of any page |
 | The page does not open at all | Check that the container is running with `docker ps`, and that you typed `http://`, not `https://` |
 
 Still stuck? [Open an issue](https://github.com/Dicion/base-power-dashboard/issues) and

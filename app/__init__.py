@@ -1,3 +1,3 @@
 """Local dashboard for a Base Power home battery."""
 
-__version__ = "0.8.1"
+__version__ = "0.9.0"

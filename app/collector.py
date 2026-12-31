@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from .auth import AuthenticationError
+from .auth import AuthenticationError, SignInEnded
 from .chargers.base import ChargerError
 from .config import Config
 from .database import Database, IncidentTracker
@@ -150,9 +150,11 @@ class Collector:
                 if self.notifier and name == "live":
                     self.notifier.wake.set()
                 source["ok_at"], source["error"], source["failures"] = int(time.time()), None, 0
+                source["signed_out"] = False
                 return self.every(name)
             except Exception as exc:
                 source["failures"] += 1
+                source["signed_out"] = isinstance(exc, SignInEnded)
                 source["error"] = describe(exc, (self.charger.cloud or "The charger") if name == "charger" else "Base")
                 logging.warning("%s poll failed: %s", name, source["error"])
                 if not isinstance(exc, (httpx.HTTPError, AuthenticationError, ChargerError)):
@@ -203,7 +205,8 @@ class Collector:
 
 
 def _source(seconds: int) -> dict[str, Any]:
-    return {"every": seconds, "ok_at": None, "error": None, "failures": 0, "lock": asyncio.Lock()}
+    return {"every": seconds, "ok_at": None, "error": None, "failures": 0, "signed_out": False,
+            "lock": asyncio.Lock()}
 
 
 async def _cancel(tasks: list[asyncio.Task]) -> None:

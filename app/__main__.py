@@ -16,14 +16,18 @@ DEMO_LASTS = 12 * 3600
 
 
 def run(config: Config, port: int, demo_lasts: float = DEMO_LASTS) -> None:
+    """Serve until told to stop. A sign-in and a public demo start it over, with no help from Docker."""
     while True:
-        server = uvicorn.Server(uvicorn.Config(make_app(config), host=config.host, port=port, access_log=False))
         over = threading.Event()
-        if config.public_demo:
-            def end() -> None:
-                over.set()
-                server.should_exit = True
 
+        def end() -> None:
+            over.set()
+            server.should_exit = True
+
+        # A page left hanging must not hold up the start after a sign-in.
+        server = uvicorn.Server(uvicorn.Config(make_app(config, end), host=config.host, port=port,
+                                               access_log=False, timeout_graceful_shutdown=5))
+        if config.public_demo:
             timer = threading.Timer(demo_lasts, end)
             timer.daemon = True
             timer.start()
@@ -35,6 +39,8 @@ def run(config: Config, port: int, demo_lasts: float = DEMO_LASTS) -> None:
             if not server.started:
                 sys.exit(3)
             return
+        if not config.public_demo:
+            config = Config.load(config.path)
 
 
 def main() -> None:

@@ -1,4 +1,5 @@
 import * as pages from "./pages.js";
+import { signin, skipped } from "./signin.js";
 import { ago, fill, h, icon, setZone, span, when } from "./ui.js";
 
 const SECTIONS = {
@@ -65,12 +66,14 @@ const mark = () => document.querySelectorAll("#rail a[data-key]").forEach((a) =>
 
 function route() {
   const [key, ...args] = location.hash.slice(1).split("/");
-  const name = SECTIONS[key] && (key !== "ev" || summary?.ev) ? key : "overview";
+  const known = key === "signin" ? summary?.sign_in : SECTIONS[key] && (key !== "ev" || summary?.ev);
+  const name = known ? key : "overview";
   current = name;
+  document.body.classList.toggle("signing-in", name === "signin");
   mark();
   $("controls").replaceChildren();
   const quiet = (promise) => promise?.catch?.(() => { failed = true; status(); });
-  page = pages[name]({
+  page = (name === "signin" ? signin : pages[name])({
     controls: $("controls"), theme, slow,
     get summary() { return summary; },
     async post(path, body) {
@@ -127,10 +130,10 @@ function heading() {
     title.textContent = text;
     title.className = alert ? "alert" : "";
   } else {
-    title.textContent = SECTIONS[current];
+    title.textContent = SECTIONS[current] || "Sign in";
     title.className = "";
   }
-  document.title = summary ? `${SECTIONS[current]} · ${summary.site.name}` : "Base Power";
+  document.title = summary ? `${SECTIONS[current] || "Sign in"} · ${summary.site.name}` : "Base Power";
   const off = summary?.live?.state.startsWith("offGrid");
   document.querySelector('#rail a[data-key="grid"]')?.classList.toggle("has-alert", Boolean(off));
 }
@@ -147,11 +150,19 @@ function status() {
     el.className = "";
     return;
   }
+  if (summary?.sign_in && !failed) {
+    const ended = summary.sign_in === "ended";
+    if (el.dataset.offer !== summary.sign_in) fill(el, ended ? "Your Base sign-in has ended. " : "Demo data. ", h("a.link", { href: "#signin" }, ended ? "Sign in again" : "Sign in"));
+    el.dataset.offer = summary.sign_in;
+    el.className = ended ? "bad" : "";
+    return;
+  }
+  delete el.dataset.offer;
   const error = summary?.health.sources.live.error;
   const age = summary?.live ? now - summary.live.ts : null;
   el.className = failed || error || (age !== null && age > stale(summary)) ? "bad" : "";
   el.textContent = failed ? "Lost contact with the dashboard server"
-    : error || (age === null ? "Starting up" : `${summary.site.demo ? "Demo data, u" : "U"}pdated ${ago(age)}`);
+    : error || (age === null ? "Starting up" : `Updated ${ago(age)}`);
 }
 
 async function refresh() {
@@ -190,6 +201,7 @@ document.addEventListener("visibilitychange", () => !document.hidden && refresh(
 page = {};
 await refresh();
 rail();
+if (summary?.sign_in === "first" && !skipped()) history.replaceState(null, "", "#signin");
 route();
 setInterval(status, 1000);
 let beat = 0;
@@ -199,5 +211,5 @@ setInterval(async () => {
   beat += 1;
   if (!document.hidden && beat % 3 === 0) page.quiet?.(page.refresh?.());
   const idle = summary?.site.idle_return;
-  if (idle && current !== "overview" && Date.now() - touched > idle * 1000) location.hash = "overview";
+  if (idle && current !== "overview" && current !== "signin" && Date.now() - touched > idle * 1000) location.hash = "overview";
 }, REFRESH);

@@ -11,7 +11,7 @@ docker logs --tail 50 base-power-dashboard
 
 | You see | It means |
 |---|---|
-| The Base sign-in has ended | Sign in again, then restart the dashboard |
+| The Base sign-in has ended | Press **Sign in again** at the top right of any page |
 | Could not reach Base over the internet | Your internet or Base is down. It keeps trying, every few minutes |
 | Base answered with HTTP 4xx or 5xx | A fault at Base, or they changed the service. It waits longer after each try, up to about 20 minutes |
 | Lost contact with the dashboard server | The browser cannot reach the container |
