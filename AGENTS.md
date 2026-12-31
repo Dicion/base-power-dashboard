@@ -93,7 +93,8 @@ use demo data for them. Turn the charger on in the config **before the first sta
 day is only written once, and otherwise the car is missing from the house's total. A new browser gets
 the sign-in page first: press the demo button, or set `base-power-demo` in its `localStorage`.
 
-The version is in `pyproject.toml` and `app/`; search for the old number.
+The version is in `pyproject.toml` and `app/`; search for the old number. Say what changed, in words
+for users, at the top of `CHANGELOG.md`. TrueNAS's app store links to it.
 
 Every push to `main` on GitHub runs the tests, then publishes the image for Intel/AMD,
 ARM64 and ARMv7 to `ghcr.io/dicion/base-power-dashboard`, which NAS users pull. So a

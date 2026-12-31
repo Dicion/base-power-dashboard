@@ -120,6 +120,7 @@ To give it to someone, share the git repository, or copy the folder **without
 
 - [Installing](docs/INSTALL.md): Windows, Linux, Mac, NAS
 - [Updating](docs/UPDATING.md): getting a new version, on each kind of device
+- [What is new](CHANGELOG.md) in each version
 - [Configuration](docs/CONFIGURATION.md): settings, car charger, IFTTT, login, logo
 - [Car chargers](docs/CHARGERS.md): which work, and adding another
 - [Proxmox](docs/PROXMOX.md): running it full time in a VM
