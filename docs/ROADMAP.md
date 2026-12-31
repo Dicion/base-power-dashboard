@@ -6,7 +6,9 @@ Not started, roughly most useful first:
 - Notifications without IFTTT
 - More IFTTT events, such as a low charge in an outage
 - Current control for Grizzl-E, Emporia and Wallbox, once someone can test it
-- OCPP, for many more [car chargers](CHARGERS.md#looked-at-and-not-added) at once
+- Reading a car charger through SteVe, an OCPP server people already run. One more entry in the list
+  would cover many more [car chargers](CHARGERS.md#looked-at-and-not-added) at once. CitrineOS later,
+  if someone asks
 - Learning this battery's real reserve from an outage, for a better estimate
 - Notes on events, such as "transformer blew on the corner"
 - A larger-text option for a tablet read from across the room
