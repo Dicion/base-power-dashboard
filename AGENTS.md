@@ -98,7 +98,8 @@ for users, at the top of `CHANGELOG.md`. TrueNAS's app store links to it.
 
 Every push to `main` on GitHub runs the tests, then publishes the image for Intel/AMD,
 ARM64 and ARMv7 to `ghcr.io/dicion/base-power-dashboard`, which NAS users pull. So a
-push is a release. See `.github/workflows/image.yml`.
+push with a new version is a release. A push without one publishes nothing, as replacing an image
+looks like an update to TrueNAS. See `.github/workflows/image.yml`. It also updates the public demo.
 
 **Raise the version once per push that changes the code**, from the number on GitHub, not from
 the last commit here: `git show origin/main:pyproject.toml`. Several commits waiting to be pushed

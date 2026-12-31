@@ -23,7 +23,8 @@ Choose the part that matches what you have:
 | A Mac | [Mac](#mac) |
 | Linux or a Raspberry Pi | [Linux](#linux) |
 | Unraid | [Unraid](#unraid) |
-| A Synology, QNAP, TrueNAS or other NAS, or Portainer | [NAS](#nas-and-docker-apps) |
+| TrueNAS | [TrueNAS](#truenas) |
+| A Synology, QNAP or other NAS, or Portainer | [NAS](#nas-and-docker-apps) |
 | Proxmox | [PROXMOX.md](PROXMOX.md) |
 | Docker already, and you just want the image | [Only the image](#only-the-image) |
 
@@ -176,7 +177,6 @@ Open the Docker app on your NAS and create a new project from YAML:
 |---|---|---|
 | Synology | Container Manager, Project, Create. Choose the folder from step 1 as its path | `/volume1/docker/base-power` |
 | QNAP | Container Station, Applications, Create | `/share/Container/base-power` |
-| TrueNAS | Apps, Discover Apps, the three dots, Install via YAML | `/mnt/tank/apps/base-power` |
 | Portainer | Stacks, Add stack, Web editor | the full path on the machine |
 
 Menu names change between versions. Look for "project", "stack" or "custom app".
@@ -263,6 +263,24 @@ Then go to **Docker**, **Add Container**, choose **base-power-dashboard** under 
 
 Your login and history are in `/mnt/user/appdata/base-power-dashboard`. Back that folder up, and
 keep it private.
+
+---
+
+## TrueNAS
+
+The dashboard is in TrueNAS's own app catalog, for version 24.10 and newer.
+
+1. Open **Apps**, then **Discover Apps**, and search for `Base Power Dashboard`. If it is not there,
+   choose **Refresh Catalog** and look again.
+2. Choose it, then **Install**. Everything is filled in, so go to the end of the page and press
+   **Install** there.
+3. When it says **Running**, press **Web UI**, and [sign in](#sign-in). The address is `http://`, your
+   NAS's address and `:30737`.
+
+TrueNAS keeps the settings and the history in datasets of its own. **Deleting the app can delete those
+too**, so read what it asks you.
+
+Everything else is on the dashboard, under **System**, then **Settings**.
 
 ---
 

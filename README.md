@@ -54,6 +54,9 @@ cd base-power-dashboard
 
 **On Unraid**, look for `Base Power` in the **Apps** tab. See [Unraid](docs/INSTALL.md#unraid).
 
+**On TrueNAS**, look for `Base Power Dashboard` under **Apps**, **Discover Apps**. See
+[TrueNAS](docs/INSTALL.md#truenas).
+
 For another NAS, Portainer, or anywhere you would rather not download the code. Paste
 [compose.nas.yaml](compose.nas.yaml) into your Docker app, or in an empty folder:
 

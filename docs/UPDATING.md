@@ -20,7 +20,8 @@ how you installed it:
 | Windows | [Windows](#windows) |
 | A Mac, Linux or a Raspberry Pi | [Mac, Linux and Raspberry Pi](#mac-linux-and-raspberry-pi) |
 | Unraid | [Unraid](#unraid) |
-| Synology, QNAP, TrueNAS, Portainer or another Docker app | [NAS and Docker apps](#nas-and-docker-apps) |
+| TrueNAS, from its app catalog | [TrueNAS](#truenas) |
+| Synology, QNAP, Portainer or another Docker app | [NAS and Docker apps](#nas-and-docker-apps) |
 | The image, started from a command line | [Only the image](#only-the-image) |
 | Proxmox, or another machine you send the code to | [Proxmox and other servers](#proxmox-and-other-servers) |
 
@@ -105,13 +106,22 @@ affected by this.
 |---|---|
 | Synology | Container Manager, **Project**, open the project. Stop it, edit the YAML, save, and build it again |
 | QNAP | Container Station, **Applications**. Stop it, choose to recreate it, edit the YAML, and apply |
-| TrueNAS | **Apps**, select it, **Edit**, change the YAML, **Save** |
+| TrueNAS, if you pasted the YAML | **Apps**, select it, **Edit**, change the YAML, **Save** |
 | Portainer | **Stacks**, the stack, **Editor**. Change the number and click **Update the stack**. To stay on `latest`, turn on **Re-pull image and redeploy** when it asks |
 
 Menu names change between versions.
 
 **Do not delete the `config` and `data` folders.** If Docker keeps the files for you, do
 not delete the volumes, and do not rename the project: a new name gets new, empty ones.
+
+---
+
+## TrueNAS
+
+Open **Apps** and select the dashboard. When there is a new version, it says **Update available**:
+press **Update**. TrueNAS adds new versions by itself, usually within a few days of their release.
+
+If you installed it by pasting YAML, see [NAS and Docker apps](#nas-and-docker-apps).
 
 ---
 
